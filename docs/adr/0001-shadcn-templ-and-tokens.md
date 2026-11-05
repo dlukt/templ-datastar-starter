@@ -57,7 +57,7 @@ Not verified, and not claimed:
 
 Do not add `unsafe-eval`. Default Datastar mode cannot run under the current policy, and nonce mode can.
 
-Do not add `unsafe-inline` to silence the dialog overlay. The generated overlay has `style="user-select: none"`. Under `style-src 'self'` Chromium blocks that attribute and logs a violation. Open, focus, and Escape still worked. When M1-T4 copies the component, delete that inline style instead of weakening the policy. The production page does not load Datastar or the shadcn bundle, so it keeps `script-src 'self'` with no nonce and no `unsafe-eval`.
+Do not add `unsafe-inline` to silence the dialog overlay. The generated overlay had `style="user-select: none"`. Under `style-src 'self'` Chromium blocks that attribute and logs a violation. M1-T4 deleted that attribute. `assets/css/app.css` sets `user-select: none` on `[data-slot="dialog-overlay"]` instead. The behavior bundle is an external file under `script-src 'self'`. This page still does not load Datastar, so it does not add a nonce. `components.Scripts()` omits the nonce attribute when the document has none; an empty nonce would block the bundle.
 
 A morph GET included `?datastar={"count":1}`. Signals are untrusted query data. M2-T1 must not interpolate them into attribute expressions.
 

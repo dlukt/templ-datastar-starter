@@ -42,8 +42,8 @@ func TestActivitiesDocument(t *testing.T) {
 			t.Errorf("list HTML missing %q", want)
 		}
 	}
-	if strings.Count(body, "<script") != 1 {
-		t.Fatalf("script tags = %d, want the local app script only", strings.Count(body, "<script"))
+	if strings.Count(body, "<script") != 2 || !strings.Contains(body, `src="/assets/js/shadcn-templ-`) || strings.Contains(body, "<script>") {
+		t.Fatalf("script tags = %d, want the local app script and the local behavior bundle", strings.Count(body, "<script"))
 	}
 	for _, banned := range []string{"data-signals", "datastar", "<script>alert", "unsafe-eval"} {
 		if strings.Contains(strings.ToLower(body), banned) {

@@ -120,3 +120,35 @@ article {
 .body {
   white-space: pre-wrap;
 }
+
+/* Gallery overlays use the shared tokens. Durations come from tokens.css,
+   including the reduced-motion override. Do not hardcode a timing here. */
+[data-slot="dialog-overlay"],
+[data-slot="dialog-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="tooltip-content"] {
+  --tw-duration: var(--motion-fast);
+  --tw-animation-duration: var(--motion-fast);
+  --tw-ease: var(--motion-ease);
+  animation-duration: var(--motion-fast);
+  animation-timing-function: var(--motion-ease);
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease);
+}
+
+[data-slot="dialog-overlay"] {
+  background-color: color-mix(in oklch, var(--foreground) 10%, transparent);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[data-slot="dialog-content"],
+[data-slot="dropdown-menu-content"] {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+}
+
+[data-slot="tooltip-content"] {
+  background-color: var(--foreground);
+  color: var(--background);
+}

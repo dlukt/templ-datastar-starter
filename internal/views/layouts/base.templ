@@ -1,5 +1,7 @@
 package layouts
 
+import "github.com/dlukt/templ-datastar-starter/components"
+
 templ Base(title string, description string, canonical string, theme string) {
 	<!DOCTYPE html>
 	<html
@@ -15,10 +17,12 @@ templ Base(title string, description string, canonical string, theme string) {
 			<meta name="description" content={ description }/>
 			<link rel="canonical" href={ canonical }/>
 			<link rel="stylesheet" href="/assets/css/tokens.css"/>
+			<link rel="stylesheet" href="/assets/css/ui.css"/>
 			<link rel="stylesheet" href="/assets/css/app.css"/>
 		</head>
 		<body>
 			{ children... }
+			@components.Scripts()
 			<script src="/assets/js/app.js" defer></script>
 		</body>
 	</html>

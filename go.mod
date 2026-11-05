@@ -9,10 +9,12 @@ tool (
 	github.com/axadrn/shadcn-templ/v2/cmd/shadcn-templ
 )
 
-require github.com/a-h/templ v0.3.1100
+require (
+	github.com/Oudwins/tailwind-merge-go v0.2.2
+	github.com/a-h/templ v0.3.1100
+)
 
 require (
-	github.com/Oudwins/tailwind-merge-go v0.2.2 // indirect
 	github.com/a-h/parse v0.0.0-20250122154542-74294addb73e // indirect
 	github.com/andybalholm/brotli v1.2.7 // indirect
 	github.com/axadrn/shadcn-templ/v2 v2.0.0 // indirect
