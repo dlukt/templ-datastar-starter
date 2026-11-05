@@ -1,0 +1,116 @@
+package pages
+
+import "github.com/dlukt/templ-datastar-starter/internal/views/components"
+
+templ Activities(v ListView) {
+	@components.Site("Activities", "Search and add activities. This list is server-rendered and works without JavaScript.", v.Canonical, v.Theme, v.Next, "activities") {
+		<h1>Activities</h1>
+		<form method="get" action="/activities" role="search">
+			<fieldset>
+				<legend>Filter activities</legend>
+				<label for="filter-q">Search</label>
+				<input id="filter-q" type="search" name="q" value={ v.Query }/>
+				<label for="filter-category">Category</label>
+				<select id="filter-category" name="category">
+					for _, opt := range v.FilterOptions {
+						<option value={ opt.Value } selected?={ opt.Selected }>{ opt.Label }</option>
+					}
+				</select>
+				<button type="submit">Filter</button>
+				if v.Query != "" || v.Category != "" {
+					<a href="/activities">Clear filter</a>
+				}
+			</fieldset>
+		</form>
+		if v.UnknownCat {
+			<p id="filter-error" class="error">Unknown category.</p>
+		}
+		<div id="activity-status" role="status">
+			if v.Status.Show {
+				<p>Created <a href={ v.Status.Href }>{ v.Status.Title }</a>.</p>
+			}
+		</div>
+		<p id="activity-count">{ v.CountLabel }</p>
+		<div id="activity-results">
+			if len(v.Items) == 0 {
+				<p>No activities match this filter.</p>
+			}
+			for _, item := range v.Items {
+				@activityCard(item)
+			}
+		</div>
+		@createForm(v.Form)
+	}
+}
+
+templ Activity(v DetailView) {
+	@components.Site(v.Title, v.Description, v.Canonical, v.Theme, v.Next, "activities") {
+		<p><a href="/activities">Back to activities</a></p>
+		<article id={ v.Item.ElementID }>
+			<h1>{ v.Item.Title }</h1>
+			<p class="meta">{ v.Item.Category }</p>
+			<p><time datetime={ v.Item.Datetime }>{ v.Item.DisplayTime }</time></p>
+			<p class="body">{ v.Item.Body }</p>
+		</article>
+	}
+}
+
+templ Missing(canonical string, theme string) {
+	@components.Site("Activity not found", "That activity does not exist.", canonical, theme, "/activities", "activities") {
+		<h1>Activity not found</h1>
+		<p>That activity does not exist.</p>
+		<p><a href="/activities">Back to activities</a></p>
+	}
+}
+
+templ activityCard(item ActivityCard) {
+	<article id={ item.ElementID }>
+		<h2><a href={ item.Href }>{ item.Title }</a></h2>
+		<p class="meta">{ item.Category }</p>
+		<p><time datetime={ item.Datetime }>{ item.DisplayTime }</time></p>
+		<p class="body">{ item.Body }</p>
+	</article>
+}
+
+templ createForm(form CreateForm) {
+	<form id="create-activity" method="post" action={ form.Action }>
+		<fieldset>
+			<legend>New activity</legend>
+			if form.Invalid {
+				<div role="alert">
+					<p>Could not create the activity. Fix the fields below.</p>
+				</div>
+			}
+			<label for="create-title">Title</label>
+			if form.TitleErr != "" {
+				<input id="create-title" name="title" type="text" required maxlength="80" value={ form.Title } aria-invalid="true" aria-describedby="create-title-error"/>
+				<p id="create-title-error" class="error">{ form.TitleErr }</p>
+			} else {
+				<input id="create-title" name="title" type="text" required maxlength="80" value={ form.Title } aria-invalid="false"/>
+			}
+			<label for="create-body">Details</label>
+			if form.BodyErr != "" {
+				<textarea id="create-body" name="body" required maxlength="500" aria-invalid="true" aria-describedby="create-body-error">{ form.Body }</textarea>
+				<p id="create-body-error" class="error">{ form.BodyErr }</p>
+			} else {
+				<textarea id="create-body" name="body" required maxlength="500" aria-invalid="false">{ form.Body }</textarea>
+			}
+			<label for="create-category">Category</label>
+			if form.CatErr != "" {
+				<select id="create-category" name="category" required aria-invalid="true" aria-describedby="create-category-error">
+					for _, opt := range form.Options {
+						<option value={ opt.Value } selected?={ opt.Selected }>{ opt.Label }</option>
+					}
+				</select>
+				<p id="create-category-error" class="error">{ form.CatErr }</p>
+			} else {
+				<select id="create-category" name="category" required aria-invalid="false">
+					for _, opt := range form.Options {
+						<option value={ opt.Value } selected?={ opt.Selected }>{ opt.Label }</option>
+					}
+				</select>
+			}
+			<button type="submit">Create activity</button>
+		</fieldset>
+	</form>
+}

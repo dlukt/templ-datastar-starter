@@ -1,38 +1,12 @@
 package pages
 
-import "github.com/dlukt/templ-datastar-starter/internal/views/layouts"
+import "github.com/dlukt/templ-datastar-starter/internal/views/components"
 
 templ Home(canonical string, theme string) {
-	@layouts.Base("templ + Datastar starter", "Server-rendered Go and templ starter. JavaScript is not required to read this page.", canonical, theme) {
-		<a class="skip" href="#main">Skip to content</a>
-		<header>
-			<p>Go + templ</p>
-			<nav aria-label="Primary">
-				<a href="/" aria-current="page">Home</a>
-			</nav>
-			<form method="post" action="/theme">
-				<fieldset>
-					<legend>Theme</legend>
-					<button type="submit" name="theme" value="light" aria-pressed={ pressed(theme, "light") }>Light</button>
-					<button type="submit" name="theme" value="dark" aria-pressed={ pressed(theme, "dark") }>Dark</button>
-					<button type="submit" name="theme" value="system" aria-pressed={ pressed(theme, "system") }>System</button>
-				</fieldset>
-			</form>
-		</header>
-		<main id="main">
-			<h1>templ + Datastar starter</h1>
-			<p>This page uses the shared design tokens. The Activity Board and Datastar enhancements are later milestones.</p>
-			<theme-sample>Token sample</theme-sample>
-		</main>
+	@components.Site("templ + Datastar starter", "Server-rendered Go and templ starter. JavaScript is not required to read this page.", canonical, theme, "/", "home") {
+		<h1>templ + Datastar starter</h1>
+		<p>This page uses the shared design tokens. The activity board is ordinary HTML. Datastar enhancements are a later milestone.</p>
+		<p><a href="/activities">Open the activity board</a></p>
+		<theme-sample>Token sample</theme-sample>
 	}
-}
-
-func pressed(theme, value string) string {
-	if theme == "" {
-		theme = "system"
-	}
-	if theme == value {
-		return "true"
-	}
-	return "false"
 }

@@ -120,7 +120,7 @@ func TestLocalAssetsMatchRepoFiles(t *testing.T) {
 
 func TestSecurityHeaders(t *testing.T) {
 	h := mustHandler(t, "http://127.0.0.1:8080")
-	for _, path := range []string{"/", "/healthz", "/assets/css/app.css", "/nope"} {
+	for _, path := range []string{"/", "/activities", "/healthz", "/assets/css/app.css", "/nope"} {
 		rec := get(t, h, path)
 		csp := rec.Header().Get("Content-Security-Policy")
 		if csp == "" || strings.Contains(csp, "unsafe-eval") || strings.Contains(csp, "unsafe-inline") {
@@ -192,8 +192,8 @@ func TestConfigFromEnvDefaults(t *testing.T) {
 
 func TestUnknownPathAndMethod(t *testing.T) {
 	h := mustHandler(t, "http://127.0.0.1:8080")
-	if rec := get(t, h, "/activities"); rec.Code != http.StatusNotFound {
-		t.Fatalf("/activities = %d, want 404", rec.Code)
+	if rec := get(t, h, "/missing"); rec.Code != http.StatusNotFound {
+		t.Fatalf("/missing = %d, want 404", rec.Code)
 	}
 	req := httptest.NewRequest(http.MethodPost, "/healthz", nil)
 	rec := httptest.NewRecorder()
