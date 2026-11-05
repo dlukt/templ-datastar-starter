@@ -194,6 +194,22 @@ func TestCreateValidationPreservesInput(t *testing.T) {
 	}
 }
 
+func TestCreateAcceptsBrowserLineEndings(t *testing.T) {
+	h := mustHandlerAt(t, "http://127.0.0.1:8080", boardNow)
+	rec := postActivity(t, h, "/activities", "http://example.com", url.Values{
+		"title":    {"Browser lines"},
+		"body":     {"one\r\ntwo"},
+		"category": {"note"},
+	})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303\n%s", rec.Code, rec.Body.String())
+	}
+	detail := get(t, h, "/activities/act-007").Body.String()
+	if !strings.Contains(detail, "one\ntwo") || strings.Contains(detail, "\r") {
+		t.Fatalf("detail = %q", detail)
+	}
+}
+
 func TestCreateSuccessRedirectsAndSorts(t *testing.T) {
 	h := mustHandlerAt(t, "http://127.0.0.1:8080", boardNow)
 	rec := postActivity(t, h, "/activities?category=note", "http://example.com", url.Values{

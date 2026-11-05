@@ -105,6 +105,21 @@ func TestCreateUsesClockAndRejectsInvalid(t *testing.T) {
 	}
 }
 
+func TestCreateNormalizesBrowserLineEndings(t *testing.T) {
+	s := New(frozenClock)
+	created, err := s.Create(CreateInput{
+		Title:    "multiline",
+		Body:     "line1\r\nline2\rline3",
+		Category: "note",
+	})
+	if err != nil {
+		t.Fatalf("browser line endings rejected: %v", err)
+	}
+	if created.Body != "line1\nline2\nline3" || strings.Contains(created.Body, "\r") {
+		t.Fatalf("stored body = %q", created.Body)
+	}
+}
+
 func TestCreateTieBreaksOnID(t *testing.T) {
 	s := New(frozenClock)
 	first, err := s.Create(CreateInput{Title: "first", Body: "one", Category: "note"})

@@ -189,7 +189,9 @@ func (s *Service) Get(id string) (Activity, bool) {
 // Create validates, then stores one activity. On error nothing is stored.
 func (s *Service) Create(in CreateInput) (Activity, *ValidationError) {
 	title := strings.TrimSpace(in.Title)
-	body := strings.TrimSpace(in.Body)
+	// Browsers submit textarea newlines as CRLF. Store LF so a normal
+	// multiline entry is not rejected as a control character.
+	body := normalizeNewlines(strings.TrimSpace(in.Body))
 	category := strings.TrimSpace(in.Category)
 	if err := validate(title, body, category); err != nil {
 		return Activity{}, err
@@ -314,6 +316,11 @@ func formatID(n int) string {
 		digits = append(extra, digits...)
 	}
 	return "act-" + string(digits)
+}
+
+func normalizeNewlines(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	return strings.ReplaceAll(s, "\r", "\n")
 }
 
 func hasControl(s string) bool {
