@@ -62,8 +62,8 @@ func TestDatastarRequestContracts(t *testing.T) {
 			"category": {category},
 		})
 		body := rec.Body.String()
-		if rec.Code != http.StatusUnprocessableEntity {
-			t.Fatalf("status = %d, want 422\n%s", rec.Code, body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200\n%s", rec.Code, body)
 		}
 		if got := rec.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/html") {
 			t.Fatalf("Content-Type = %q", got)
@@ -241,6 +241,26 @@ func TestDatastarBundleIsServedByGo(t *testing.T) {
 	csp := rec.Header().Get("Content-Security-Policy")
 	if strings.Contains(csp, "unsafe-eval") || strings.Contains(csp, "unsafe-inline") || !strings.Contains(csp, "script-src 'self' 'nonce-") {
 		t.Fatalf("asset CSP = %q", csp)
+	}
+}
+
+func TestPinnedClientDropsNon200Patches(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join(moduleRoot(t), "assets/js/datastar.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(body)
+	gate := strings.Index(text, `if(E!==200){if(g!=="never"`)
+	if gate < 0 {
+		t.Fatal("pinned bundle no longer has the non-200 gate; re-check enhanced status codes")
+	}
+	kind := strings.Index(text[gate:], "text/html")
+	if kind < 0 {
+		t.Fatal("content-type handling is not after the status gate")
+	}
+	window := text[gate : gate+kind]
+	if !strings.Contains(window, "return") {
+		t.Fatal("non-200 responses reach content-type handling")
 	}
 }
 

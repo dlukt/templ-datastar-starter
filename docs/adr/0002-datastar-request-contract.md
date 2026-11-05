@@ -33,10 +33,10 @@ Filter and create fields stay `q`, `category`, `title`, `body`. They are read fr
 | --- | --- |
 | Ordinary GET | Full `text/html` document. `Cache-Control: no-cache`. |
 | `GET /activities` with `Datastar-Request: true` | `text/event-stream` from the SDK. Two `datastar-patch-elements` events, `#activity-results` and `#activity-count`, from one list snapshot. One `datastar-patch-signals` event, `{"activityPending":false}`. |
-| Invalid `POST /activities` with the header and a form body | 422 `text/html` patch of `#create-activity`. Headers `Datastar-Selector: #create-activity` and `Datastar-Mode: outer`. `Cache-Control: no-store`. |
+| Invalid `POST /activities` with the header and a form body | `200` `text/html` patch of `#create-activity`. The pinned client returns before reading `Content-Type` when status is not 200, including `retry: 'never'`. Ordinary posts stay 422. |
 | Valid `POST /activities` | 303, enhanced or not. The success patch is M2-T3. |
 
-Negotiated routes set `Vary: Datastar-Request`. The SDK flushes `Cache-Control: no-cache` on the event stream before this process can replace it. HTML patches set `no-store` themselves.
+Negotiated routes set `Vary: Datastar-Request`. The SDK flushes `Cache-Control: no-cache` on the event stream before this process can replace it. HTML patches set `no-store` and `Datastar-Selector` / `Datastar-Mode: outer`.
 
 Patch mode emitted here is `outer` only. Append, inner, and the other SDK modes are not used. `text/javascript` is not emitted. `ExecuteScript`, `Redirect`, and `Console*` are not called.
 

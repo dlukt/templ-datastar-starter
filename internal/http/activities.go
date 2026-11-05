@@ -105,7 +105,9 @@ func (h *handler) renderListStream(w http.ResponseWriter, r *http.Request) {
 func (h *handler) renderCreatePatch(w http.ResponseWriter, r *http.Request, form pages.CreateForm) {
 	form.Action = filterFrom(r.URL.Query()).Path()
 	form.Options = categoryOptions(form.Category, "Choose a category")
-	if err := datastar.WritePatch(w, r, http.StatusUnprocessableEntity, "create-activity", pages.CreateActivityForm(form)); err != nil {
+	// 200, not 422. The pinned client drops every non-200 body before it
+	// reads Content-Type, so a 422 patch would never reach the form.
+	if err := datastar.WritePatch(w, r, http.StatusOK, "create-activity", pages.CreateActivityForm(form)); err != nil {
 		return
 	}
 }
