@@ -1,0 +1,19 @@
+package layouts
+
+templ Base(title string, description string, canonical string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title }</title>
+			<meta name="description" content={ description }/>
+			<link rel="canonical" href={ canonical }/>
+			<link rel="stylesheet" href="/assets/css/app.css"/>
+		</head>
+		<body>
+			{ children... }
+			<script src="/assets/js/app.js" defer></script>
+		</body>
+	</html>
+}
