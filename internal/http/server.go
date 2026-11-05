@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/dlukt/templ-datastar-starter/assets"
+	"github.com/dlukt/templ-datastar-starter/internal/activity"
 	"github.com/dlukt/templ-datastar-starter/internal/views/pages"
 )
 
@@ -21,24 +23,37 @@ type Config struct {
 	// It must be an absolute http(s) URL with a host and no
 	// userinfo, query, fragment, or path prefix.
 	BaseURL string
+	// Now is the clock for new activities. Nil uses the system clock.
+	Now func() time.Time
 }
 
 type handler struct {
-	base *url.URL
-	mux  *http.ServeMux
+	base       *url.URL
+	mux        *http.ServeMux
+	activities *activity.Service
 }
 
-// NewHandler builds the bootstrap HTTP handler.
-// It serves GET / and GET /healthz. Static assets are added with the
-// local embed; this constructor rejects a base URL that could leak
-// credentials into canonical links.
+// NewHandler builds the HTTP handler.
+// It serves the activity board, the theme form, health, and local assets.
+// A base URL that could leak credentials into canonical links is rejected.
 func NewHandler(cfg Config) (http.Handler, error) {
 	base, err := parseBaseURL(cfg.BaseURL)
 	if err != nil {
 		return nil, err
 	}
-	h := &handler{base: base, mux: http.NewServeMux()}
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
+	h := &handler{
+		base:       base,
+		mux:        http.NewServeMux(),
+		activities: activity.New(now),
+	}
 	h.mux.HandleFunc("GET /{$}", h.home)
+	h.mux.HandleFunc("GET /activities", h.listActivities)
+	h.mux.HandleFunc("GET /activities/{id}", h.activityDetail)
+	h.mux.HandleFunc("POST /activities", h.createActivity)
 	h.mux.HandleFunc("POST /theme", h.setTheme)
 	h.mux.HandleFunc("GET /healthz", h.healthz)
 	h.mux.Handle("GET /assets/", staticHandler(assets.Files))
@@ -108,7 +123,7 @@ func (h *handler) setTheme(w http.ResponseWriter, r *http.Request) {
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	})
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, safeNext(r.PostForm.Get("next")), http.StatusSeeOther)
 }
 
 func themeClass(r *http.Request) string {
@@ -143,8 +158,13 @@ func sameOrigin(r *http.Request) bool {
 }
 
 func (h *handler) canonical(path string) string {
+	return h.canonicalQuery(path, "")
+}
+
+func (h *handler) canonicalQuery(path, rawQuery string) string {
 	u := *h.base
 	u.Path = path
+	u.RawQuery = rawQuery
 	return u.String()
 }
 

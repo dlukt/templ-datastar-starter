@@ -83,6 +83,32 @@ func TestProductionBinary(t *testing.T) {
 		t.Fatalf("binary HTML references a CDN: %s", html)
 	}
 
+	activities, err := client.Get(base + "/activities")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer activities.Body.Close()
+	activitiesBody, err := io.ReadAll(activities.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := string(activitiesBody)
+	if activities.StatusCode != http.StatusOK || !strings.Contains(list, "Ship the board") || !strings.Contains(list, `href="/activities/act-006"`) {
+		t.Fatalf("activities status=%d body=%s", activities.StatusCode, list)
+	}
+	detail, err := client.Get(base + "/activities/act-006")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer detail.Body.Close()
+	detailBody, err := io.ReadAll(detail.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail.StatusCode != http.StatusOK || !strings.Contains(string(detailBody), "<title>Ship the board — Activities</title>") {
+		t.Fatalf("detail status=%d body=%s", detail.StatusCode, detailBody)
+	}
+
 	for _, path := range []string{"/assets/css/tokens.css", "/assets/css/app.css", "/assets/js/app.js"} {
 		res, err := client.Get(base + path)
 		if err != nil {
