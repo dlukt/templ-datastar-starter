@@ -83,7 +83,7 @@ func TestProductionBinary(t *testing.T) {
 		t.Fatalf("binary HTML references a CDN: %s", html)
 	}
 
-	for _, path := range []string{"/assets/css/app.css", "/assets/js/app.js"} {
+	for _, path := range []string{"/assets/css/tokens.css", "/assets/css/app.css", "/assets/js/app.js"} {
 		res, err := client.Get(base + path)
 		if err != nil {
 			t.Fatal(err)

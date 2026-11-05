@@ -39,6 +39,7 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	}
 	h := &handler{base: base, mux: http.NewServeMux()}
 	h.mux.HandleFunc("GET /{$}", h.home)
+	h.mux.HandleFunc("POST /theme", h.setTheme)
 	h.mux.HandleFunc("GET /healthz", h.healthz)
 	h.mux.Handle("GET /assets/", staticHandler(assets.Files))
 	return withSecurityHeaders(h.mux), nil
@@ -78,9 +79,61 @@ func ConfigFromEnv(getenv func(string) string) (Config, string, error) {
 func (h *handler) home(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	if err := pages.Home(h.canonical("/")).Render(r.Context(), w); err != nil {
+	if err := pages.Home(h.canonical("/"), themeClass(r)).Render(r.Context(), w); err != nil {
 		http.Error(w, "render failed", http.StatusInternalServerError)
 	}
+}
+
+func (h *handler) setTheme(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	theme := r.PostForm.Get("theme")
+	switch theme {
+	case "light", "dark", "system":
+	default:
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     "theme",
+		Value:    theme,
+		Path:     "/",
+		MaxAge:   60 * 60 * 24 * 365,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func themeClass(r *http.Request) string {
+	c, err := r.Cookie("theme")
+	if err != nil {
+		return ""
+	}
+	switch c.Value {
+	case "light", "dark":
+		return c.Value
+	default:
+		return ""
+	}
+}
+
+func sameOrigin(r *http.Request) bool {
+	if origin := r.Header.Get("Origin"); origin != "" {
+		u, err := url.Parse(origin)
+		return err == nil && u.Host == r.Host && (u.Scheme == "http" || u.Scheme == "https")
+	}
+	if ref := r.Referer(); ref != "" {
+		u, err := url.Parse(ref)
+		return err == nil && u.Host == r.Host && (u.Scheme == "http" || u.Scheme == "https")
+	}
+	return false
 }
 
 func (h *handler) canonical(path string) string {
@@ -130,7 +183,9 @@ func withSecurityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// contentSecurityPolicy is strict self-hosted for this milestone.
-// Datastar's default expression compiler needs unsafe-eval; that is
-// not enabled here. Nonce CSP is a later compatibility gate.
+// contentSecurityPolicy stays strict for this page. Datastar is not
+// loaded here. Its default compiler needs unsafe-eval; that is not
+// enabled. Nonce mode was verified against the pinned bundle and is
+// required when a later milestone loads Datastar. Do not add
+// unsafe-eval or unsafe-inline to silence that gate.
 const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
