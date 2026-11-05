@@ -34,6 +34,8 @@ func TestGalleryDocument(t *testing.T) {
 		`id="gallery-tip"`,
 		`id="gallery-tip-open"`,
 		`id="gallery-tip-text"`,
+		`role="tooltip"`,
+		`aria-describedby="gallery-tip"`,
 		`href="/assets/css/ui.css"`,
 		`src="/assets/js/shadcn-templ-`,
 	} {
@@ -75,6 +77,9 @@ func TestGalleryDocument(t *testing.T) {
 	}
 	if strings.Contains(css, "http://") || strings.Contains(css, "https://") {
 		t.Fatal("ui.css references a remote URL")
+	}
+	if strings.Contains(css, "h1,h2,h3,h4,h5,h6{font-size:inherit") || strings.Contains(css, "a{color:inherit") {
+		t.Fatal("ui.css includes Tailwind Preflight, which resets existing headings and links")
 	}
 
 	app, err := os.ReadFile(filepath.Join(moduleRoot(t), "assets/css/app.css"))

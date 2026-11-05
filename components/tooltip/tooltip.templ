@@ -42,10 +42,14 @@ func state(ctx context.Context) ctxState {
 // data-base-ui-tooltip-trigger is the identifier Base UI's TooltipTrigger
 // renders, shadcn's slot comes with it like for every trigger part.
 func Trigger(ctx context.Context) templ.Attributes {
+	id := state(ctx).id
 	return templ.Attributes{
 		"data-slot":                    "tooltip-trigger",
 		"data-base-ui-tooltip-trigger": true,
-		"data-templ-tooltip-trigger":   state(ctx).id,
+		"data-templ-tooltip-trigger":   id,
+		// The popup is portaled away from the trigger. describedby keeps
+		// its text available to assistive tech when the popup is shown.
+		"aria-describedby": id,
 	}
 }
 
@@ -115,6 +119,7 @@ templ Content(props ...ContentProps) {
 			>
 				<div
 					id={ s.id }
+					role="tooltip"
 					data-slot="tooltip-content"
 					if s.open != nil {
 						data-templ-open={ strconv.FormatBool(*s.open) }

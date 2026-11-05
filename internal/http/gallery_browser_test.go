@@ -122,6 +122,32 @@ func exerciseGallery(ctx context.Context, chrome, pageURL string, width int) err
 	if duration != "0.15s" {
 		return fmt.Errorf("overlay animation-duration = %q, want 0.15s from --motion-fast", duration)
 	}
+	if err := assertReadableType(ctx, browser, session); err != nil {
+		return err
+	}
+	if err := browser.callSession(ctx, session, "Page.navigate", map[string]any{"url": pageURL + "/activities"}, nil); err != nil {
+		return err
+	}
+	if err := browser.waitExpr(ctx, session, "!!document.querySelector('#activity-results h2 a')"); err != nil {
+		return err
+	}
+	if err := assertDistinctLink(ctx, browser, session, "#activity-results h2 a"); err != nil {
+		return err
+	}
+	if err := browser.callSession(ctx, session, "Page.navigate", map[string]any{"url": pageURL}, nil); err != nil {
+		return err
+	}
+	if err := browser.waitExpr(ctx, session, "document.readyState === 'complete' && !!document.getElementById('gallery-dialog-open')"); err != nil {
+		return err
+	}
+	if err := browser.eval(ctx, session, `(() => {
+		window.__csp = [];
+		document.addEventListener('securitypolicyviolation', (e) => {
+			window.__csp.push(e.violatedDirective + ' ' + e.blockedURI);
+		});
+	})()`); err != nil {
+		return err
+	}
 	if err := assertSharesPopover(ctx, browser, session); err != nil {
 		return err
 	}
@@ -211,6 +237,44 @@ func exerciseGallery(ctx context.Context, chrome, pageURL string, width int) err
 		return err
 	}
 	return assertSharesPopover(ctx, browser, session)
+}
+
+func assertReadableType(ctx context.Context, browser *cdpConn, session string) error {
+	var report string
+	err := browser.evalInto(ctx, session, `(() => {
+		const heading = parseFloat(getComputedStyle(document.querySelector('h1')).fontSize);
+		const body = parseFloat(getComputedStyle(document.body).fontSize);
+		const margin = parseFloat(getComputedStyle(document.querySelector('main p')).marginTop);
+		if (!(heading > body)) return 'heading ' + heading + ' is not larger than body ' + body;
+		if (!(margin > 0)) return 'paragraph margin is ' + margin;
+		return '';
+	})()`, &report)
+	if err != nil {
+		return err
+	}
+	if report != "" {
+		return fmt.Errorf("page type was reset: %s", report)
+	}
+	return nil
+}
+
+func assertDistinctLink(ctx context.Context, browser *cdpConn, session, selector string) error {
+	var report string
+	err := browser.evalInto(ctx, session, fmt.Sprintf(`(() => {
+		const link = document.querySelector(%q);
+		if (!link) return 'missing link';
+		const cs = getComputedStyle(link);
+		const deco = cs.textDecorationLine || '';
+		const distinct = deco.indexOf('underline') !== -1 || cs.color !== getComputedStyle(document.body).color;
+		return distinct ? '' : deco + ' ' + cs.color;
+	})()`, selector), &report)
+	if err != nil {
+		return err
+	}
+	if report != "" {
+		return fmt.Errorf("activity link is not distinct from body text: %s", report)
+	}
+	return nil
 }
 
 func assertSharesPopover(ctx context.Context, browser *cdpConn, session string) error {

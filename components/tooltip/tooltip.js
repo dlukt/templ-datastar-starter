@@ -270,6 +270,8 @@
     init(content) {
       const trigger = triggerFor(content);
       if (!trigger) return;
+      if (!content.getAttribute("role")) content.setAttribute("role", "tooltip");
+      if (content.id) trigger.setAttribute("aria-describedby", content.id);
       startHover(content, trigger);
       // Server-side open state (Base UI open or defaultOpen).
       if (content.getAttribute("data-templ-open") === "true" || content.hasAttribute("data-templ-default-open")) {
