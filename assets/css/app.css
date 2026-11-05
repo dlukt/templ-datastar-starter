@@ -1,18 +1,14 @@
-/* Baseline stylesheet served by Go. Shared semantic tokens.css is M1-T2, not this file. */
-:root {
-  color-scheme: light dark;
-  --motion-fast: 150ms;
-}
+/* Served stylesheet. Semantic values live in tokens.css, which is the
+   byte-identical file shared with the HTMX starter. */
 
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --motion-fast: 0ms;
-  }
+html {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
 }
 
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
   line-height: 1.5;
 }
 
@@ -32,10 +28,39 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
 header, main {
   padding: 1rem;
+}
+
+button {
+  font: inherit;
+  color: var(--foreground);
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.25rem 0.6rem;
+}
+
+button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+button:disabled {
+  opacity: var(--disabled-opacity);
+}
+
+theme-sample {
+  display: inline-block;
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.25rem 0.5rem;
+  box-shadow: var(--elevation-overlay);
+  transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
 }

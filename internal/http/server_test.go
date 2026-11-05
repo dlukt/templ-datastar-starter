@@ -51,11 +51,15 @@ func TestHomeDocument(t *testing.T) {
 		`<meta name="description" content="`,
 		`<link rel="canonical" href="` + base + `/">`,
 		`href="/assets/css/app.css"`,
+		`href="/assets/css/tokens.css"`,
 		`src="/assets/js/app.js"`,
 		`id="main"`,
 		"<h1>templ + Datastar starter</h1>",
 		`href="/"`,
 		`Skip to content`,
+		`<theme-sample`,
+		`action="/theme"`,
+		`name="theme" value="dark"`,
 	} {
 		if !strings.Contains(strings.ToLower(body), strings.ToLower(want)) && !strings.Contains(body, want) {
 			t.Errorf("home HTML missing %q", want)
@@ -80,6 +84,7 @@ func TestLocalAssetsMatchRepoFiles(t *testing.T) {
 		contentType string
 	}{
 		{path: "/assets/css/app.css", repo: "assets/css/app.css", contentType: "text/css"},
+		{path: "/assets/css/tokens.css", repo: "assets/css/tokens.css", contentType: "text/css"},
 		{path: "/assets/js/app.js", repo: "assets/js/app.js", contentType: "text/javascript"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
@@ -126,6 +131,9 @@ func TestSecurityHeaders(t *testing.T) {
 		}
 		if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 			t.Errorf("%s missing nosniff", path)
+		}
+		if got := rec.Header().Get("Referrer-Policy"); got != "same-origin" {
+			t.Errorf("%s Referrer-Policy = %q, want same-origin", path, got)
 		}
 	}
 }
@@ -228,4 +236,130 @@ func moduleRoot(t *testing.T) string {
 		}
 		dir = parent
 	}
+}
+
+func TestSharedTokens(t *testing.T) {
+	h := mustHandler(t, "http://127.0.0.1:8080")
+	body := get(t, h, "/assets/css/tokens.css").Body.String()
+	for _, name := range []string{
+		"--background", "--foreground", "--card", "--card-foreground",
+		"--popover", "--popover-foreground", "--primary", "--primary-foreground",
+		"--secondary", "--muted", "--muted-foreground", "--accent",
+		"--destructive", "--border", "--input", "--ring", "--radius",
+		"--motion-fast", "--motion-normal", "--motion-ease",
+		"--disabled-opacity", "--elevation-overlay", "--font-sans",
+	} {
+		if !strings.Contains(body, name+":") {
+			t.Errorf("tokens.css missing %s", name)
+		}
+	}
+	if !strings.Contains(body, ".dark") || !strings.Contains(body, "prefers-color-scheme: dark") || !strings.Contains(body, "prefers-reduced-motion: reduce") {
+		t.Fatal("tokens.css missing light/dark or motion handling")
+	}
+	js := get(t, h, "/assets/js/app.js").Body.String()
+	for _, banned := range []string{"oklch(", "#fff", "#000", "rgb("} {
+		if strings.Contains(strings.ToLower(js), banned) {
+			t.Errorf("app.js hardcodes a color %q", banned)
+		}
+	}
+	css := get(t, h, "/assets/css/app.css").Body.String()
+	if !strings.Contains(css, "theme-sample") || !strings.Contains(css, "var(--card)") || !strings.Contains(css, "var(--foreground)") {
+		t.Fatal("app.css does not style the custom element from shared tokens")
+	}
+}
+
+func TestThemeSwitch(t *testing.T) {
+	h := mustHandler(t, "http://127.0.0.1:8080")
+	if strings.Contains(get(t, h, "/").Body.String(), `class="dark"`) || strings.Contains(get(t, h, "/").Body.String(), `class="light"`) {
+		t.Fatal("first visit forced a theme class; system preference should stay in CSS")
+	}
+
+	dark := postTheme(t, h, "dark", "http://example.com")
+	if dark.Code != http.StatusSeeOther {
+		t.Fatalf("dark status = %d, want 303", dark.Code)
+	}
+	if loc := dark.Header().Get("Location"); loc != "/" {
+		t.Fatalf("Location = %q", loc)
+	}
+	cookie := dark.Result().Cookies()
+	if len(cookie) != 1 || cookie[0].Name != "theme" || cookie[0].Value != "dark" || !cookie[0].HttpOnly {
+		t.Fatalf("cookie = %+v", cookie)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(cookie[0])
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	html := rec.Body.String()
+	if !strings.Contains(html, `<html lang="en" class="dark">`) {
+		t.Fatal("dark cookie did not set the SSR class")
+	}
+	if !strings.Contains(html, `<theme-sample`) {
+		t.Fatal("custom element missing from themed document")
+	}
+	if !strings.Contains(html, `aria-pressed="true"`) {
+		t.Fatal("active theme button is not pressed")
+	}
+
+	light := postTheme(t, h, "light", "http://example.com")
+	if light.Code != http.StatusSeeOther || light.Result().Cookies()[0].Value != "light" {
+		t.Fatalf("light response = %d cookies=%v", light.Code, light.Result().Cookies())
+	}
+	req = httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(light.Result().Cookies()[0])
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if !strings.Contains(rec.Body.String(), `<html lang="en" class="light">`) {
+		t.Fatal("light cookie did not set the SSR class")
+	}
+
+	system := postTheme(t, h, "system", "http://example.com")
+	if system.Code != http.StatusSeeOther {
+		t.Fatalf("system status = %d", system.Code)
+	}
+	req = httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(system.Result().Cookies()[0])
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if strings.Contains(rec.Body.String(), `class="dark"`) || strings.Contains(rec.Body.String(), `class="light"`) {
+		t.Fatal("system theme kept a forced class")
+	}
+
+	if rec := postTheme(t, h, "blue", "http://example.com"); rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid theme = %d, want 400", rec.Code)
+	}
+	if rec := postTheme(t, h, "dark", "https://evil.example"); rec.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin theme = %d, want 403", rec.Code)
+	}
+	if rec := postTheme(t, h, "dark", "null"); rec.Code != http.StatusForbidden {
+		t.Fatalf("null origin = %d, want 403", rec.Code)
+	}
+	if rec := postTheme(t, h, "dark", ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("missing origin = %d, want 403", rec.Code)
+	}
+	req = httptest.NewRequest(http.MethodPost, "/theme", strings.NewReader("theme=dark"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Referer", "http://example.com/")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("referer-only theme = %d, want 303", rec.Code)
+	}
+	getTheme := httptest.NewRequest(http.MethodGet, "/theme", nil)
+	got := httptest.NewRecorder()
+	h.ServeHTTP(got, getTheme)
+	if got.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET /theme = %d, want 405", got.Code)
+	}
+}
+
+func postTheme(t *testing.T, h http.Handler, theme, origin string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/theme", strings.NewReader("theme="+theme))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
 }

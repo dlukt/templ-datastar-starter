@@ -1,6 +1,6 @@
 # templ + Datastar starter
 
-Go and templ baseline for a GitHub template. This milestone serves a complete HTML page, `/healthz`, and local CSS/JS from one Go binary. It does not yet include the Activity Board, shared design tokens, or Datastar.
+Go and templ baseline for a GitHub template. This milestone serves a complete HTML page, a no-JS theme switch, shared design tokens, `/healthz`, and local CSS/JS from one Go binary. It does not yet include the Activity Board or Datastar.
 
 `SPEC.md` is the shared contract. `PLAN.md` is the implementation plan. Do not weaken either to make a task pass.
 
@@ -22,6 +22,7 @@ Node.js is not used. There is no production Node server and no `package.json`.
 | `make test-e2e` | Build `bin/server` and HTTP-smoke the binary |
 | `make fmt` | `templ fmt` and `gofmt` |
 | `make tidy` | `go mod tidy` |
+| `make css` | Compile `assets/css/tailwind.css` with the pinned Tailwind CLI. Not required for `make test`. |
 
 `make test` is the canonical check. `make test-e2e` is a production-binary smoke for BUILD-01, not a browser suite. Playwright coverage is a later milestone (M4-T2). This PR does not claim those browser tests passed.
 
@@ -51,7 +52,7 @@ make build
 ADDR=:8080 BASE_URL=https://example.com ./bin/server
 ```
 
-The binary embeds `assets/css/app.css` and `assets/js/app.js`. Changing those files requires a rebuild. There is no asset hash yet, so static responses use a short `Cache-Control` (`max-age=300`).
+The binary embeds `assets/css/tokens.css`, `assets/css/app.css`, and `assets/js/app.js`. Changing those files requires a rebuild. There is no asset hash yet, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/tailwind.css` is the Tailwind entry. It is not served.
 
 ## Tool pinning
 
@@ -60,18 +61,23 @@ The binary embeds `assets/css/app.css` and `assets/js/app.js`. Changing those fi
 | Go toolchain | 1.27.3 | `go.mod` `toolchain` |
 | Go language | 1.26.0 | `go.mod` `go` |
 | templ | v0.3.1100 | `go.mod` `tool` + `require` |
-| Datastar JS | not in this milestone | M2-T1 |
+| shadcn-templ | v2.0.0 | `go.mod` `tool` |
+| Datastar JS | v1.0.4, not served yet | M2-T1. Checksum in `docs/adr/0001-shadcn-templ-and-tokens.md` |
 | Datastar Go SDK | not in this milestone | M2-T1 |
-| Tailwind / shadcn-templ | not in this milestone | M1-T2 |
+| Tailwind CLI | v4.3.4 | `make css`. linux-arm64 checksum in the ADR |
 | Node.js | not used | no `package.json` |
 
-`assets/css/app.css` is a baseline stylesheet only. The shared byte-identical `tokens.css` belongs to M1-T2.
+`assets/css/tokens.css` is the shared token file. The HTMX starter does not have that file yet, so byte identity is not verified. Copy this file as-is when that milestone lands. Do not edit it in only one repo.
+
+Preset recorded in `components.json`: nova, base color neutral, lucide icons, system font stack. No remote font and no icon CDN.
 
 ## Security notes for this milestone
 
-Responses send a strict CSP: `script-src 'self'` and `style-src 'self'`, with no `unsafe-eval` and no `unsafe-inline`. Datastar's default expression compiler needs `unsafe-eval`; that is intentionally not enabled. Nonce CSP is a later compatibility gate, not a silent exception here.
+Responses send a strict CSP: `script-src 'self'` and `style-src 'self'`, with no `unsafe-eval` and no `unsafe-inline`. Datastar's default expression compiler needs `unsafe-eval`. A local spike of the pinned v1.0.4 bundle showed that nonce mode runs expressions without `unsafe-eval`, and that omitting the nonce is blocked. This page does not load Datastar, so it does not add a nonce or weaken the policy. See `docs/adr/0001-shadcn-templ-and-tokens.md`. The dialog overlay in shadcn-templ has an inline style that this policy blocks; that is a finding for M1-T4, not a reason to allow `unsafe-inline` here.
 
 The server sets `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, and `IdleTimeout`. The write timeout is fine for these short HTML and asset responses. A later streaming handler must not reuse it unchanged.
+
+`POST /theme` is the only state-changing route. It accepts `light`, `dark`, or `system`, sets an HttpOnly `SameSite=Lax` cookie, and redirects to `/`. Responses use `Referrer-Policy: same-origin`, so a real same-origin form post still sends `Origin`. `no-referrer` would make the browser send `Origin: null` and the post would be rejected. A cross-site post, including `Origin: null`, is rejected. There is no session. This is the CSRF check for that cookie, not an auth system.
 
 No secrets are read from the environment. `BASE_URL` with userinfo is rejected so credentials cannot land in the canonical link.
 
@@ -89,14 +95,19 @@ Screenshots, `COMPARISON.md`, and the full acceptance matrix are later milestone
 
 Verified here:
 
-- `GET /` returns complete semantic HTML, including title, description, canonical URL, and a server-rendered heading.
+- `GET /` returns complete semantic HTML, including title, description, canonical URL, a server-rendered heading, the shared token stylesheet, a no-JS theme form, and a `<theme-sample>` element styled from those tokens.
+- `POST /theme` sets an HttpOnly cookie and redirects. A later `GET /` renders `class="dark"` or `class="light"`, or no theme class for system.
 - `GET /healthz` returns `200` and `ok`.
-- `GET /assets/css/app.css` and `GET /assets/js/app.js` return the repo files from the Go process.
+- `GET /assets/css/tokens.css`, `GET /assets/css/app.css`, and `GET /assets/js/app.js` return the repo files from the Go process.
 - `go test ./...` and the built binary smoke cover those routes.
 - No CDN URL in the document or the local assets.
 - No Node production server.
+- shadcn-templ v2.0.0, Datastar v1.0.4 nonce mode, and Tailwind v4.3.4 were exercised locally. The ADR separates that from what this binary serves.
+- A local Chromium load confirmed a `theme=dark` cookie changes computed colors on the page and on `<theme-sample>`. That is not the Playwright suite and it did not run in CI.
 
 Not verified here:
 
-- Browser execution with JavaScript disabled. The HTML contains the content without a script, but Playwright has not run.
-- Activity Board routes, design tokens, Datastar, and SSE.
+- Browser execution with JavaScript disabled. The HTML contains the theme form and the token sample without a script, but that path was not driven in a browser.
+- Byte identity with the HTMX starter. That file does not exist there yet.
+- Tooltip popup geometry, and menu box size after a morph, from the compatibility spike. Keyboard behavior for dialog and menu was checked. Details are in the ADR.
+- Activity Board routes and SSE.
