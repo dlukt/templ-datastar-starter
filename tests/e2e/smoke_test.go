@@ -73,7 +73,7 @@ func TestProductionBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := string(homeBody)
-	if home.StatusCode != http.StatusOK || !strings.Contains(html, "<h1>templ + Datastar starter</h1>") {
+	if home.StatusCode != http.StatusOK || !strings.Contains(html, "<h1>templ + Datastar starter</h1>") || !strings.Contains(html, `id="component-gallery"`) {
 		t.Fatalf("home status=%d body=%s", home.StatusCode, html)
 	}
 	if !strings.Contains(html, `href="http://127.0.0.1:8080/"`) {
@@ -109,7 +109,7 @@ func TestProductionBinary(t *testing.T) {
 		t.Fatalf("detail status=%d body=%s", detail.StatusCode, detailBody)
 	}
 
-	for _, path := range []string{"/assets/css/tokens.css", "/assets/css/app.css", "/assets/js/app.js"} {
+	for _, path := range []string{"/assets/css/tokens.css", "/assets/css/app.css", "/assets/css/ui.css", "/assets/js/app.js"} {
 		res, err := client.Get(base + path)
 		if err != nil {
 			t.Fatal(err)
@@ -125,6 +125,25 @@ func TestProductionBinary(t *testing.T) {
 		if !strings.Contains(html, path) {
 			t.Fatalf("home HTML does not reference %s", path)
 		}
+	}
+	const marker = `src="/assets/js/shadcn-templ-`
+	start := strings.Index(html, marker)
+	if start < 0 {
+		t.Fatal("binary HTML does not reference the behavior script")
+	}
+	rest := html[start+len(`src="`):]
+	end := strings.Index(rest, `"`)
+	script, err := client.Get(base + rest[:end])
+	if err != nil {
+		t.Fatal(err)
+	}
+	scriptBody, err := io.ReadAll(script.Body)
+	script.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if script.StatusCode != http.StatusOK || len(scriptBody) == 0 {
+		t.Fatalf("behavior script status=%d len=%d", script.StatusCode, len(scriptBody))
 	}
 }
 

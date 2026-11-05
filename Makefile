@@ -25,9 +25,11 @@ test: generate
 test-e2e: build
 	go test -tags e2e -count=1 ./tests/e2e
 
-# Rebuild Tailwind utilities. Not part of make test or the production binary.
+# Rebuild Tailwind utilities into the served stylesheet.
+# Not part of make test. The committed assets/css/ui.css is what the binary embeds.
 # Pin: Tailwind CSS v4.3.4 standalone CLI.
 # linux-arm64 sha256 f6d7baae1d350ed3a2defe98d0b5cc58e37400c0173b2e38d42f690ccc4bbfe1
 # https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.4/tailwindcss-linux-arm64
 css:
-	tailwindcss -i assets/css/tailwind.css -o bin/tailwind.css --minify
+	tailwindcss -i assets/css/tailwind.css -o assets/css/ui.css --minify
+	python3 -c 'import pathlib; p=pathlib.Path("assets/css/ui.css"); t=p.read_text(); s=t.find("/*!"); e=t.find("*/", s); p.write_text((t[:s]+t[e+2:]) if 0<=s<e else t)'
