@@ -5,5 +5,5 @@ import "embed"
 // Files are the source assets embedded into the production binary.
 // Tailwind compilation is a build-time step; Go serves these bytes as-is.
 //
-//go:embed css/app.css css/tokens.css css/ui.css js/app.js js/shadcn-templ-*.js
+//go:embed css/app.css css/tokens.css css/ui.css js/app.js js/datastar.js js/shadcn-templ-*.js
 var Files embed.FS

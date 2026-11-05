@@ -1,6 +1,6 @@
 # ADR 0001: shadcn-templ gate and shared tokens
 
-Status: accepted for the design-system foundation. Component gallery is M1-T4. Datastar request adapter is M2-T1.
+Status: accepted for the design-system foundation. The Datastar request adapter is [ADR 0002](0002-datastar-request-contract.md).
 
 ## Decision
 
@@ -26,7 +26,7 @@ The plan called this a beta gate. v2.0.0-beta.16 was published on 2026-10-29. v2
 | Tailwind standalone CLI | v4.3.4 | MIT |
 | Tailwind linux-arm64 | sha256 `f6d7baae1d350ed3a2defe98d0b5cc58e37400c0173b2e38d42f690ccc4bbfe1` | MIT |
 
-Datastar is not served by this binary. M2-T1 owns the production bundle. The checksum is the bundle fetched from `raw.githubusercontent.com/starfederation/datastar/v1.0.4/bundles/datastar.js` during the spike. That file ends with `sourceMappingURL=datastar.js.map`; requesting the map 404s. Strip that line when the bundle is vendored.
+The checksum above is the upstream file, including the source-map line. The served file is the same bytes with that line removed. Checksum and contract: [ADR 0002](0002-datastar-request-contract.md).
 
 `make css` compiles `assets/css/tailwind.css` with the pinned CLI. It is not part of `make test`. The production binary does not run Node or Tailwind. Verified locally: v4.3.4 compiled the entry in 88ms and emitted the shared custom properties. amd64 checksum was not measured on this host.
 
@@ -55,11 +55,11 @@ Not verified, and not claimed:
 
 ## CSP
 
-Do not add `unsafe-eval`. Default Datastar mode cannot run under the current policy, and nonce mode can.
+Do not add `unsafe-eval`. Nonce mode is the path that runs the pinned bundle. The document nonce and the served file are [ADR 0002](0002-datastar-request-contract.md).
 
-Do not add `unsafe-inline` to silence the dialog overlay. The generated overlay had `style="user-select: none"`. Under `style-src 'self'` Chromium blocks that attribute and logs a violation. M1-T4 deleted that attribute. `assets/css/app.css` sets `user-select: none` on `[data-slot="dialog-overlay"]` instead. The behavior bundle is an external file under `script-src 'self'`. This page still does not load Datastar, so it does not add a nonce. `components.Scripts()` omits the nonce attribute when the document has none; an empty nonce would block the bundle.
+Do not add `unsafe-inline` to silence the dialog overlay. The generated overlay had `style="user-select: none"`. Under `style-src 'self'` Chromium blocks that attribute and logs a violation. M1-T4 deleted that attribute. `assets/css/app.css` sets `user-select: none` on `[data-slot="dialog-overlay"]` instead. The behavior bundle is an external file under `script-src 'self'`. Full documents now also send a per-response nonce, and `components.Scripts()` emits that nonce. An empty nonce attribute is still omitted when the context has none.
 
-A morph GET included `?datastar={"count":1}`. Signals are untrusted query data. M2-T1 must not interpolate them into attribute expressions.
+A morph GET included `?datastar={"count":1}`. Signals are untrusted query data. The adapter does not interpolate them into attribute expressions. See [ADR 0002](0002-datastar-request-contract.md).
 
 ## Fallback
 

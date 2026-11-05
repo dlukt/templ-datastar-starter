@@ -46,13 +46,15 @@ func TestHomeDocument(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		"<!doctype html>",
-		`<html lang="en">`,
+		`<html lang="en"`,
 		"<title>templ + Datastar starter</title>",
 		`<meta name="description" content="`,
 		`<link rel="canonical" href="` + base + `/">`,
 		`href="/assets/css/app.css"`,
 		`href="/assets/css/tokens.css"`,
 		`src="/assets/js/app.js"`,
+		`src="/assets/js/datastar.js"`,
+		`id="csp-probe"`,
 		`id="main"`,
 		"<h1>templ + Datastar starter</h1>",
 		`href="/"`,
@@ -290,7 +292,7 @@ func TestThemeSwitch(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	html := rec.Body.String()
-	if !strings.Contains(html, `<html lang="en" class="dark">`) {
+	if !strings.Contains(html, `<html lang="en"`) || !strings.Contains(html, `class="dark"`) {
 		t.Fatal("dark cookie did not set the SSR class")
 	}
 	if !strings.Contains(html, `<theme-sample`) {
@@ -308,7 +310,7 @@ func TestThemeSwitch(t *testing.T) {
 	req.AddCookie(light.Result().Cookies()[0])
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if !strings.Contains(rec.Body.String(), `<html lang="en" class="light">`) {
+	if !strings.Contains(rec.Body.String(), `<html lang="en"`) || !strings.Contains(rec.Body.String(), `class="light"`) {
 		t.Fatal("light cookie did not set the SSR class")
 	}
 

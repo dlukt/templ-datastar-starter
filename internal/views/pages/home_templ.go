@@ -40,7 +40,7 @@ func Home(canonical string, theme string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>templ + Datastar starter</h1><p>This page uses the shared design tokens. The activity board is ordinary HTML. Datastar enhancements are a later milestone.</p><p><a href=\"/activities\">Open the activity board</a></p><theme-sample>Token sample</theme-sample>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<h1>templ + Datastar starter</h1><p>This page uses the shared design tokens. The activity board is ordinary HTML. The local Datastar script is loaded. Filter and create enhancements are a later milestone.</p><p><a href=\"/activities\">Open the activity board</a></p><theme-sample>Token sample</theme-sample>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
