@@ -1,0 +1,19 @@
+package pages
+
+import "github.com/dlukt/templ-datastar-starter/internal/views/layouts"
+
+templ Home(canonical string) {
+	@layouts.Base("templ + Datastar starter", "Server-rendered Go and templ starter. JavaScript is not required to read this page.", canonical) {
+		<a class="skip" href="#main">Skip to content</a>
+		<header>
+			<p>Go + templ</p>
+			<nav aria-label="Primary">
+				<a href="/" aria-current="page">Home</a>
+			</nav>
+		</header>
+		<main id="main">
+			<h1>templ + Datastar starter</h1>
+			<p>This baseline serves complete HTML from Go. The Activity Board, shared design tokens, and Datastar enhancements are later milestones.</p>
+		</main>
+	}
+}
