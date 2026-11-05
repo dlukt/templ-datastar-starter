@@ -77,7 +77,7 @@ Responses send a strict CSP: `script-src 'self'` and `style-src 'self'`, with no
 
 The server sets `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, and `IdleTimeout`. The write timeout is fine for these short HTML and asset responses. A later streaming handler must not reuse it unchanged.
 
-`POST /theme` is the only state-changing route. It accepts `light`, `dark`, or `system`, sets an HttpOnly `SameSite=Lax` cookie, and redirects to `/`. A cross-site post is rejected unless `Origin` or `Referer` has the same host as the request. There is no session, so this is the CSRF check for that cookie. It is not an auth system.
+`POST /theme` is the only state-changing route. It accepts `light`, `dark`, or `system`, sets an HttpOnly `SameSite=Lax` cookie, and redirects to `/`. Responses use `Referrer-Policy: same-origin`, so a real same-origin form post still sends `Origin`. `no-referrer` would make the browser send `Origin: null` and the post would be rejected. A cross-site post, including `Origin: null`, is rejected. There is no session. This is the CSRF check for that cookie, not an auth system.
 
 No secrets are read from the environment. `BASE_URL` with userinfo is rejected so credentials cannot land in the canonical link.
 

@@ -125,7 +125,13 @@ func themeClass(r *http.Request) string {
 }
 
 func sameOrigin(r *http.Request) bool {
-	if origin := r.Header.Get("Origin"); origin != "" {
+	// Origin "null" is what a browser sends for a POST under
+	// Referrer-Policy: no-referrer. That is not a same-origin form.
+	origin := r.Header.Get("Origin")
+	if origin == "null" {
+		return false
+	}
+	if origin != "" {
 		u, err := url.Parse(origin)
 		return err == nil && u.Host == r.Host && (u.Scheme == "http" || u.Scheme == "https")
 	}
@@ -175,7 +181,10 @@ func staticHandler(files fs.FS) http.Handler {
 func withSecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "no-referrer")
+		// same-origin keeps cross-site referrers hidden, but a same-origin
+		// form POST still sends Origin. no-referrer would send Origin: null
+		// and the theme form would be rejected.
+		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
 		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")

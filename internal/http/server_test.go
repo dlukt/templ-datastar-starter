@@ -132,6 +132,9 @@ func TestSecurityHeaders(t *testing.T) {
 		if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 			t.Errorf("%s missing nosniff", path)
 		}
+		if got := rec.Header().Get("Referrer-Policy"); got != "same-origin" {
+			t.Errorf("%s Referrer-Policy = %q, want same-origin", path, got)
+		}
 	}
 }
 
@@ -326,6 +329,9 @@ func TestThemeSwitch(t *testing.T) {
 	}
 	if rec := postTheme(t, h, "dark", "https://evil.example"); rec.Code != http.StatusForbidden {
 		t.Fatalf("cross-origin theme = %d, want 403", rec.Code)
+	}
+	if rec := postTheme(t, h, "dark", "null"); rec.Code != http.StatusForbidden {
+		t.Fatalf("null origin = %d, want 403", rec.Code)
 	}
 	if rec := postTheme(t, h, "dark", ""); rec.Code != http.StatusForbidden {
 		t.Fatalf("missing origin = %d, want 403", rec.Code)
