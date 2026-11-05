@@ -1,6 +1,6 @@
 # templ + Datastar starter
 
-Go and templ baseline for a GitHub template. The server renders a complete home page, a component gallery, a no-JS theme switch, shared design tokens, an in-memory Activity Board, `/healthz`, and local CSS/JS from one Go binary. It does not load Datastar yet.
+Go and templ baseline for a GitHub template. The server renders a complete home page, a component gallery, a no-JS theme switch, shared design tokens, an in-memory Activity Board, `/healthz`, and local CSS/JS from one Go binary. The pinned Datastar core bundle is served from this origin. Filter and create actions are not attached yet.
 
 `SPEC.md` is the shared contract. `PLAN.md` is the implementation plan. Do not weaken either to make a task pass.
 
@@ -54,7 +54,7 @@ make build
 ADDR=:8080 BASE_URL=https://example.com ./bin/server
 ```
 
-The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
+The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
 
 ## Tool pinning
 
@@ -64,12 +64,12 @@ The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.
 | Go language | 1.26.0 | `go.mod` `go` |
 | templ | v0.3.1100 | `go.mod` `tool` + `require` |
 | shadcn-templ | v2.0.0 | `go.mod` `tool` |
-| Datastar JS | v1.0.4, not served yet | M2-T1. Checksum in `docs/adr/0001-shadcn-templ-and-tokens.md` |
-| Datastar Go SDK | not in this milestone | M2-T1 |
+| Datastar JS | v1.0.4 core, served from `/assets/js/datastar.js` | Checksums in `docs/adr/0002-datastar-request-contract.md` |
+| Datastar Go SDK | v1.2.2 | `go.mod` |
 | Tailwind CLI | v4.3.4 | `make css`. linux-arm64 checksum in the ADR |
 | Node.js | not used | no `package.json` |
 
-This milestone serves the shadcn-templ v2.0.0 behavior bundle from this origin. It adds `github.com/Oudwins/tailwind-merge-go` v0.2.2, which the copied `utils` package uses to merge classes. It does not change the CSP and does not serve Datastar.
+This server serves the shadcn-templ v2.0.0 behavior bundle and the Datastar v1.0.4 core bundle from this origin. It adds `github.com/Oudwins/tailwind-merge-go` v0.2.2, which the copied `utils` package uses to merge classes, and `github.com/starfederation/datastar-go` v1.2.2, which frames SSE patches. It does not enable SDK compression.
 
 `assets/css/tokens.css` is the shared token file. The HTMX starter does not have that file yet, so byte identity is not verified. Copy this file as-is when that milestone lands. Do not edit it in only one repo.
 
@@ -77,7 +77,7 @@ Preset recorded in `components.json`: nova, base color neutral, lucide icons, sy
 
 ## Security notes for this milestone
 
-Responses send a strict CSP: `script-src 'self'` and `style-src 'self'`, with no `unsafe-eval` and no `unsafe-inline`. Datastar's default expression compiler needs `unsafe-eval`. A local spike of the pinned v1.0.4 bundle showed that nonce mode runs expressions without `unsafe-eval`, and that omitting the nonce is blocked. This page does not load Datastar, so it does not add a nonce. The behavior bundle is an external script on this origin, so it loads under `script-src 'self'`. An empty `nonce` attribute would block that script; the tag omits nonce until a later milestone sets one. See `docs/adr/0001-shadcn-templ-and-tokens.md`. The copied dialog overlay does not use the inline `user-select` style that this policy blocks.
+Responses send a CSP of `script-src 'self' 'nonce-...'` and `style-src 'self'`, with no `unsafe-eval` and no `unsafe-inline`. Each full document gets a new nonce on `<html data-nonce>` and on its external scripts. Datastar's default compiler needs `unsafe-eval`; nonce mode does not. A local Chromium load of this server ran the hidden `$cspprobe = 1` expression, removed `data-nonce`, and reported no `unsafe-eval` violation. Omitting `data-nonce` made that check time out. That run is not CI. See `docs/adr/0002-datastar-request-contract.md`.
 
 The server sets `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, and `IdleTimeout`. The write timeout is fine for these short HTML and asset responses. A later streaming handler must not reuse it unchanged.
 
@@ -109,16 +109,17 @@ Verified here:
 - `POST /activities` with invalid input returns 422, keeps the submitted values, and stores nothing. A valid post returns 303 to the filtered list. A created entry that does not match the filter is acknowledged and is not inserted into that list.
 - User-entered titles, details, and filter values are escaped. The HTML does not embed an activity store in a script.
 - `GET /healthz` returns `200` and `ok`.
-- `GET /assets/css/tokens.css`, `GET /assets/css/ui.css`, `GET /assets/css/app.css`, `GET /assets/js/app.js`, and the hashed behavior script return the repo files from the Go process.
-- `go test ./...` covers those routes. The built binary smoke covers `/`, `/healthz`, `/activities`, `/activities/act-006`, and the local assets.
-- No CDN URL in the document or the local assets.
-- No Node production server. CSP is unchanged, with no `unsafe-eval` and no `unsafe-inline`. The new module requirement is `tailwind-merge-go` v0.2.2.
-- shadcn-templ v2.0.0 components are copied into this repo. Datastar is still not served. Tailwind v4.3.4 compiled `assets/css/ui.css`.
-- A local Chromium load covers keyboard open, focus, and Escape for the dialog and menu, tooltip open on focus, shared `--popover` in light and dark, and `prefers-reduced-motion` forcing the overlay duration to `0s`. That is not the Playwright suite and it did not run in CI. The same checks run at 1280px and 390px when Chromium is present. `go test` skips them when it is not.
+- `GET /assets/css/tokens.css`, `GET /assets/css/ui.css`, `GET /assets/css/app.css`, `GET /assets/js/app.js`, `GET /assets/js/datastar.js`, and the hashed behavior script return the repo files from the Go process. The Datastar file matches the vendored v1.0.4 checksum.
+- `go test ./...` covers those routes. The built binary smoke covers `/`, `/healthz`, `/activities`, `/activities/act-006`, and the local assets, including `datastar.js`.
+- No CDN script URL in the document. The vendored bundle contains `http://www.w3.org/1999/xhtml` and `https://data-star.dev/errors`. It does not load them.
+- No Node production server. CSP is `script-src 'self' 'nonce-...'` with no `unsafe-eval` and no `unsafe-inline`. New module requirements are `tailwind-merge-go` v0.2.2 and `datastar-go` v1.2.2.
+- shadcn-templ v2.0.0 components are copied into this repo. Tailwind v4.3.4 compiled `assets/css/ui.css`.
+- An ordinary `GET /activities` is a full document. The same URL with `Datastar-Request: true` is an SDK event stream that patches the result list and the count from one snapshot, plus `{"activityPending":false}`. An invalid enhanced form post is a 200 HTML patch of the create form, because the pinned client drops any non-200 body. A no-JS invalid post stays 422. A JSON body on an enhanced post is 415. User data in the patch is escaped and is not an attribute expression. Signals do not change the filter.
+- A local Chromium load covers keyboard open, focus, and Escape for the dialog and menu, tooltip open on focus, shared `--popover` in light and dark, and `prefers-reduced-motion` forcing the overlay duration to `0s`. The same browser ran the nonce-mode probe. That is not the Playwright suite and it did not run in CI. Gallery checks run at 1280px and 390px when Chromium is present. `go test` skips them when it is not.
 
 Not verified here:
 
 - A browser with JavaScript disabled was not driven. Filtering, creating, and detail links are normal HTML, but that path was not clicked in a browser. Refresh and Back/Forward were not driven either; they are ordinary document navigations.
 - Byte identity of `tokens.css` and of the activity fixtures with the HTMX starter. Those copies do not exist there yet.
 - Tooltip popup geometry, and menu box size after a morph. Keyboard open, focus, and Escape were checked locally in Chromium for this gallery. Morph after a Datastar patch is a later issue.
-- Datastar, relative-time labels, and load-more. Those are later issues.
+- `@get` / `@post` on the filter and create controls, shareable enhanced history, load-more, and relative-time labels. The server can already answer a Datastar request. The controls do not send one yet.

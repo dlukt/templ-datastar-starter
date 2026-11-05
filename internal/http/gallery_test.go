@@ -43,8 +43,12 @@ func TestGalleryDocument(t *testing.T) {
 			t.Errorf("home HTML missing %q", want)
 		}
 	}
-	if strings.Contains(body, "nonce=") {
-		t.Error("behavior script has a nonce attribute; this page has no nonce and script-src is 'self'")
+	nonce := nonceFromCSP(t, rec.Header().Get("Content-Security-Policy"))
+	if !strings.Contains(body, `data-nonce="`+nonce+`"`) || !strings.Contains(body, `nonce="`+nonce+`"`) {
+		t.Fatal("behavior script nonce does not match the document CSP nonce")
+	}
+	if strings.Contains(body, `nonce=""`) {
+		t.Error("empty nonce attribute would block the behavior script")
 	}
 	if strings.Contains(strings.ToLower(body), "style=") {
 		t.Error("home HTML has an inline style attribute")

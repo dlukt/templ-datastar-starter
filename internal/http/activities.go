@@ -9,12 +9,18 @@ import (
 	"unicode/utf8"
 
 	"github.com/dlukt/templ-datastar-starter/internal/activity"
+	"github.com/dlukt/templ-datastar-starter/internal/datastar"
 	"github.com/dlukt/templ-datastar-starter/internal/views/pages"
 )
 
 const maxFormBytes = 16 << 10
 
 func (h *handler) listActivities(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Vary", "Datastar-Request")
+	if datastar.IsRequest(r) {
+		h.renderListStream(w, r)
+		return
+	}
 	h.renderList(w, r, http.StatusOK, pages.CreateForm{})
 }
 
@@ -37,8 +43,13 @@ func (h *handler) activityDetail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) createActivity(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Vary", "Datastar-Request")
 	if !sameOrigin(r) {
 		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if datastar.IsRequest(r) && !datastar.FormContentType(r) {
+		http.Error(w, "unsupported media type", http.StatusUnsupportedMediaType)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
@@ -47,24 +58,58 @@ func (h *handler) createActivity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filter := filterFrom(r.URL.Query())
-	created, verr := h.activities.Create(activity.CreateInput{
+	form := pages.CreateForm{
 		Title:    r.PostForm.Get("title"),
 		Body:     r.PostForm.Get("body"),
 		Category: r.PostForm.Get("category"),
+	}
+	created, verr := h.activities.Create(activity.CreateInput{
+		Title:    form.Title,
+		Body:     form.Body,
+		Category: form.Category,
 	})
 	if verr != nil {
-		h.renderList(w, r, http.StatusUnprocessableEntity, pages.CreateForm{
-			Title:    r.PostForm.Get("title"),
-			Body:     r.PostForm.Get("body"),
-			Category: r.PostForm.Get("category"),
-			TitleErr: verr.Get("title"),
-			BodyErr:  verr.Get("body"),
-			CatErr:   verr.Get("category"),
-			Invalid:  true,
-		})
+		form.TitleErr = verr.Get("title")
+		form.BodyErr = verr.Get("body")
+		form.CatErr = verr.Get("category")
+		form.Invalid = true
+		if datastar.IsRequest(r) {
+			h.renderCreatePatch(w, r, form)
+			return
+		}
+		h.renderList(w, r, http.StatusUnprocessableEntity, form)
 		return
 	}
 	http.Redirect(w, r, createdLocation(filter, created.ID), http.StatusSeeOther)
+}
+
+func (h *handler) renderListStream(w http.ResponseWriter, r *http.Request) {
+	// Signals are untrusted and are not the filter. A bad payload is a 400
+	// that does not echo the payload.
+	var ignored map[string]any
+	if err := datastar.ParseSignals(r, &ignored); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	filter := filterFrom(r.URL.Query())
+	snapshot := h.activities.List(filter.Domain())
+	err := datastar.WriteSSE(w, r, []datastar.Element{
+		{ID: "activity-results", Component: pages.ActivityResults(cards(snapshot.Items))},
+		{ID: "activity-count", Component: pages.ActivityCount(countLabel(len(snapshot.Items)))},
+	}, datastar.ListSignals{})
+	if err != nil {
+		return
+	}
+}
+
+func (h *handler) renderCreatePatch(w http.ResponseWriter, r *http.Request, form pages.CreateForm) {
+	form.Action = filterFrom(r.URL.Query()).Path()
+	form.Options = categoryOptions(form.Category, "Choose a category")
+	// 200, not 422. The pinned client drops every non-200 body before it
+	// reads Content-Type, so a 422 patch would never reach the form.
+	if err := datastar.WritePatch(w, r, http.StatusOK, "create-activity", pages.CreateActivityForm(form)); err != nil {
+		return
+	}
 }
 
 func (h *handler) renderList(w http.ResponseWriter, r *http.Request, status int, form pages.CreateForm) {

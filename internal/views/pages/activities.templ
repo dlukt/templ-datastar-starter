@@ -30,16 +30,9 @@ templ Activities(v ListView) {
 				<p>Created <a href={ v.Status.Href }>{ v.Status.Title }</a>.</p>
 			}
 		</div>
-		<p id="activity-count">{ v.CountLabel }</p>
-		<div id="activity-results">
-			if len(v.Items) == 0 {
-				<p>No activities match this filter.</p>
-			}
-			for _, item := range v.Items {
-				@activityCard(item)
-			}
-		</div>
-		@createForm(v.Form)
+		@ActivityCount(v.CountLabel)
+		@ActivityResults(v.Items)
+		@CreateActivityForm(v.Form)
 	}
 }
 
@@ -72,7 +65,22 @@ templ activityCard(item ActivityCard) {
 	</article>
 }
 
-templ createForm(form CreateForm) {
+templ ActivityCount(label string) {
+	<p id="activity-count">{ label }</p>
+}
+
+templ ActivityResults(items []ActivityCard) {
+	<div id="activity-results">
+		if len(items) == 0 {
+			<p>No activities match this filter.</p>
+		}
+		for _, item := range items {
+			@activityCard(item)
+		}
+	</div>
+}
+
+templ CreateActivityForm(form CreateForm) {
 	<form id="create-activity" method="post" action={ form.Action }>
 		<fieldset>
 			<legend>New activity</legend>

@@ -42,14 +42,15 @@ func TestActivitiesDocument(t *testing.T) {
 			t.Errorf("list HTML missing %q", want)
 		}
 	}
-	if strings.Count(body, "<script") != 2 || !strings.Contains(body, `src="/assets/js/shadcn-templ-`) || strings.Contains(body, "<script>") {
-		t.Fatalf("script tags = %d, want the local app script and the local behavior bundle", strings.Count(body, "<script"))
+	if strings.Count(body, "<script") != 3 || !strings.Contains(body, `src="/assets/js/shadcn-templ-`) || !strings.Contains(body, `src="/assets/js/datastar.js"`) || strings.Contains(body, "<script>") {
+		t.Fatalf("script tags = %d, want the local Datastar bundle, the app script, and the behavior bundle", strings.Count(body, "<script"))
 	}
-	for _, banned := range []string{"data-signals", "datastar", "<script>alert", "unsafe-eval"} {
+	for _, banned := range []string{"data-query-string", "data-replace-url", "jsdelivr", "unpkg.com", "<script>alert", "unsafe-eval"} {
 		if strings.Contains(strings.ToLower(body), banned) {
 			t.Errorf("list HTML contains %q", banned)
 		}
 	}
+	assertDocumentNonce(t, rec)
 	if !strings.Contains(body, "&lt;script&gt;") || !strings.Contains(body, "&amp;") {
 		t.Fatal("fixture markup was not escaped")
 	}

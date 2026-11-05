@@ -1,6 +1,8 @@
 package http
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"io/fs"
@@ -9,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/dlukt/templ-datastar-starter/assets"
 	"github.com/dlukt/templ-datastar-starter/internal/activity"
 	"github.com/dlukt/templ-datastar-starter/internal/views/pages"
@@ -200,21 +203,36 @@ func staticHandler(files fs.FS) http.Handler {
 
 func withSecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		nonce, err := newNonce()
+		if err != nil {
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		// same-origin keeps cross-site referrers hidden, but a same-origin
 		// form POST still sends Origin. no-referrer would send Origin: null
 		// and the theme form would be rejected.
 		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy(nonce))
 		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-		next.ServeHTTP(w, r)
+		ctx := templ.WithNonce(r.Context(), nonce)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
-// contentSecurityPolicy stays strict for this page. Datastar is not
-// loaded here. Its default compiler needs unsafe-eval; that is not
-// enabled. Nonce mode was verified against the pinned bundle and is
-// required when a later milestone loads Datastar. Do not add
-// unsafe-eval or unsafe-inline to silence that gate.
-const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+func newNonce() (string, error) {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+// contentSecurityPolicy allows the pinned Datastar bundle to compile
+// expressions with the document nonce. It does not allow unsafe-eval
+// or unsafe-inline. A fragment response carries this header too, but
+// only a full document emits data-nonce.
+func contentSecurityPolicy(nonce string) string {
+	return "default-src 'none'; script-src 'self' 'nonce-" + nonce + "'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+}

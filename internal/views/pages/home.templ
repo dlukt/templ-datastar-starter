@@ -5,7 +5,7 @@ import "github.com/dlukt/templ-datastar-starter/internal/views/components"
 templ Home(canonical string, theme string) {
 	@components.Site("templ + Datastar starter", "Server-rendered Go and templ starter. JavaScript is not required to read this page.", canonical, theme, "/", "home") {
 		<h1>templ + Datastar starter</h1>
-		<p>This page uses the shared design tokens. The activity board is ordinary HTML. Datastar enhancements are a later milestone.</p>
+		<p>This page uses the shared design tokens. The activity board is ordinary HTML. The local Datastar script is loaded. Filter and create enhancements are a later milestone.</p>
 		<p><a href="/activities">Open the activity board</a></p>
 		<theme-sample>Token sample</theme-sample>
 		@gallery()
