@@ -252,17 +252,24 @@ document.addEventListener("securitypolicyviolation", (e) =>
 
 	// A transport failure after HTTP headers but before any DOM patch must
 	// report an error without Datastar retries and keep committed results.
-	// A pre-header reset can be retried by Chromium's HTTP stack, entirely
-	// outside the JavaScript fetch/Datastar retry policy.
+	// Count Datastar's 'retrying' events, not network-level connection
+	// attempts: Chromium can replay a GET before response headers itself.
+	run(`(() => {
+		window.__dsxTransportRetryEvents = 0;
+		document.addEventListener("datastar-fetch", e => {
+			if (e.detail?.type === "retrying") window.__dsxTransportRetryEvents++;
+		});
+	})()`)
 	run(`(() => {
 		const form = document.querySelector('[data-dsx-navigate]');
 		form.querySelector('[name=q]').value = 'transport-drop';
 		form.requestSubmit();
 	})()`)
 	wait(`document.querySelector("[data-dsx-navigation-status]")?.textContent.includes("Could not update results")`)
-	if got := transportDrops.Load(); got != 1 {
-		t.Fatalf("dropped transport request count = %d, want one (no automatic retries)", got)
+	if got := transportDrops.Load(); got < 1 {
+		t.Fatal("dropped transport test request never reached the server")
 	}
+	wait(`window.__dsxTransportRetryEvents === 0`)
 	var afterDrop string
 	if err := browser.evalInto(ctx, session, `location.pathname + location.search + "|" +
 		document.querySelector("#activity-results")?.textContent`, &afterDrop); err != nil {
