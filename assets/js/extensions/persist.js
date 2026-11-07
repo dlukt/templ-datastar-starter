@@ -7,6 +7,10 @@ const segmentPattern = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const forbidden = new Set(["__proto__", "prototype", "constructor", "datastar"]);
 const maxSignals = 16;
 const maxValueLength = 16 * 1024;
+// Preserve original declared defaults across morph/re-attachment in this
+// document; otherwise an already-restored signal could become its own
+// "default" and silently erase the corresponding storage key.
+const initialDefaults = new Map();
 
 function parseConfig(raw) {
   const parts = raw.split(":").map((part) => part.trim());
@@ -61,7 +65,12 @@ attribute({
   requirement: { key: "denied", value: "must" },
   apply({ value }) {
     const { kind, namespace, names } = parseConfig(value);
-    const defaults = new Map(names.map((name) => [name, readScalar(name)]));
+    const defaults = new Map(names.map((name) => {
+      const current = readScalar(name);
+      const id = `${kind}:${namespace}:${name}`;
+      if (!initialDefaults.has(id)) initialDefaults.set(id, current);
+      return [name, initialDefaults.get(id)];
+    }));
     // Storage access can fail in private/locked-down contexts. Keep the
     // application reactive even when browser persistence is unavailable.
     let storage;
