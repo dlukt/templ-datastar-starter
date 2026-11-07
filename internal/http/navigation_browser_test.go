@@ -244,13 +244,75 @@ document.addEventListener("securitypolicyviolation", (e) =>
 		form.querySelector('[name=q]').value = 'partial';
 		form.requestSubmit();
 	})()`)
-	wait(fmt.Sprintf(`performance.timeOrigin !== %s &&
+	checkRestored := fmt.Sprintf(`performance.timeOrigin !== %s &&
 		location.pathname + location.search === "/activities?q=ship" &&
 		document.querySelector("#activity-count")?.textContent === "1 activity" &&
 		document.querySelector("#activity-results")?.textContent.includes("Ship the board") &&
 		document.querySelector("#create-activity")?.getAttribute("action") === "/activities?q=ship" &&
-		sessionStorage.getItem("dsxSawPartialPatch") === "yes"`, strconv.FormatFloat(beforeReload, 'g', -1, 64)))
+		sessionStorage.getItem("dsxSawPartialPatch") === "yes"`, strconv.FormatFloat(beforeReload, 'g', -1, 64))
+	if err := browser.waitExpr(ctx, session, checkRestored); err != nil {
+		var state string
+		_ = browser.evalInto(ctx, session, `JSON.stringify({
+			href: location.href, start: performance.timeOrigin,
+			sawPatch: sessionStorage.getItem("dsxSawPartialPatch"),
+			results: document.querySelector("#activity-results")?.textContent,
+			status: document.querySelector("[data-dsx-navigation-status]")?.textContent,
+			csp: window.__navigationCSP || []
+		})`, &state)
+		t.Fatalf("incomplete SSE did not restore the committed SSR view: %v; state=%s; requests=%d", err, state, partialRequests.Load())
+	}
 	if got := partialRequests.Load(); got != 1 {
 		t.Fatalf("partial SSE request count = %d, want exactly one (no retries)", got)
 	}
+
+	// A partial patch from a *cancelled predecessor* must be recovered if
+	// the replacement request fails without patching any DOM of its own.
+	if err := browser.evalInto(ctx, session, `performance.timeOrigin`, &beforeReload); err != nil {
+		t.Fatal(err)
+	}
+	run(`(() => {
+		const form = document.querySelector('[data-dsx-navigate]');
+		form.querySelector('[name=q]').value = 'partial-hold';
+		form.requestSubmit();
+	})()`)
+	wait(`document.querySelector("#activity-results")?.textContent.includes("DIRTY-FROM-ABORTED-GET")`)
+	run(`(() => {
+		const form = document.querySelector('[data-dsx-navigate]');
+		form.querySelector('[name=q]').value = 'offline';
+		form.requestSubmit();
+	})()`)
+	wait(fmt.Sprintf(`performance.timeOrigin !== %s &&
+		location.pathname + location.search === "/activities?q=ship" &&
+		document.querySelector("#activity-results")?.textContent.includes("Ship the board") &&
+		document.querySelector("#activity-count")?.textContent === "1 activity"`, strconv.FormatFloat(beforeReload, 'g', -1, 64)))
+
+	// A named native submitter must still work while an enhanced request
+	// is active. The prior Datastar transport listener must be gone before
+	// requestSubmit is replayed.
+	run(`(() => {
+		const form = document.querySelector('[data-dsx-navigate]');
+		form.querySelector('[name=q]').value = 'hold-native';
+		form.requestSubmit();
+	})()`)
+	select {
+	case <-nativeEntered:
+	case <-ctx.Done():
+		t.Fatal("native-fallback setup request never reached the server")
+	}
+	run(`(() => {
+		const form = document.querySelector('[data-dsx-navigate]');
+		const button = document.createElement("button");
+		button.type = "submit";
+		button.name = "native";
+		button.value = "yes";
+		button.setAttribute("formmethod", "get");
+		form.append(button);
+		form.querySelector('[name=q]').value = 'ship';
+		form.requestSubmit(button);
+	})()`)
+	wait(`location.pathname === "/activities" &&
+		new URL(location.href).searchParams.get("native") === "yes" &&
+		new URL(location.href).searchParams.get("q") === "ship" &&
+		document.querySelector("#activity-count")?.textContent === "1 activity" &&
+		document.querySelector('[data-dsx-navigate]')?.dataset.dsxNavigateActive === "true"`)
 }
