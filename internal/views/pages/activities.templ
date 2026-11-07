@@ -5,7 +5,7 @@ import "github.com/dlukt/templ-datastar-starter/internal/views/components"
 templ Activities(v ListView) {
 	@components.Site("Activities", "Search and add activities. This list is server-rendered and works without JavaScript.", v.Canonical, v.Theme, v.Next, "activities") {
 		<h1>Activities</h1>
-		<form method="get" action="/activities" role="search">
+		<form method="get" action="/activities" role="search" data-dsx-navigate="navigationURL">
 			<fieldset>
 				<legend>Filter activities</legend>
 				<label for="filter-q">Search</label>
@@ -17,6 +17,7 @@ templ Activities(v ListView) {
 					}
 				</select>
 				<button type="submit">Filter</button>
+				<p role="status" aria-live="polite" data-dsx-navigation-status></p>
 				if v.Query != "" || v.Category != "" {
 					<a href="/activities">Clear filter</a>
 				}
