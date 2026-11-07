@@ -150,6 +150,21 @@ document.addEventListener("securitypolicyviolation", e =>
 	run(mount)
 	wait(`document.querySelector("#persist-display")?.textContent === "cards:24:edited:true"`)
 
+	// Re-attach after a morph without a new data-signals declaration: the
+	// restored current value must not be mistaken for the original default,
+	// which would accidentally delete its persisted key.
+	run(`document.querySelector("#persist-local").remove()`)
+	run(`(() => {
+		const owner = document.createElement("div");
+		owner.id = "persist-local";
+		owner.setAttribute("data-dsx-persist", "local:layout-v1:psView,psRows");
+		owner.setAttribute("data-text", "$psView + ':' + $psRows");
+		document.body.append(owner);
+	})()`)
+	wait(`document.querySelector("#persist-local")?.textContent === "cards:24" &&
+		localStorage.getItem("dsx:persist:v1:layout-v1:psView") === '"cards"' &&
+		localStorage.getItem("dsx:persist:v1:layout-v1:psRows") === '24'`)
+
 	// Reset to declared defaults removes keys. No stale storage should
 	// override a newly changed default in a future release.
 	run(`document.querySelector("#persist-defaults").click()`)
