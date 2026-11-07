@@ -44,8 +44,18 @@ func TestDatastarServerNavigationBrowser(t *testing.T) {
 				return
 			case "transport-drop":
 				transportDrops.Add(1)
-				// Drop before sending headers to exercise Datastar's
-				// network-exception retry path (not just HTTP 503).
+				// Start a valid SSE response, then break the transport
+				// before emitting any Datastar patch. Chromium itself
+				// transparently resends idempotent GETs if a connection
+				// closes before response headers; counting those socket
+				// attempts does NOT test Datastar's retryMaxCount.
+				// After headers and one SSE comment, a truncated chunked
+				// stream instead exercises Datastar's retry handling.
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.Header().Set("Cache-Control", "no-cache")
+				w.WriteHeader(http.StatusOK)
+				_, _ = fmt.Fprint(w, ": transport interrupted before patch\n\n")
+				w.(http.Flusher).Flush()
 				conn, _, err := w.(http.Hijacker).Hijack()
 				if err == nil {
 					_ = conn.Close()
@@ -236,8 +246,10 @@ document.addEventListener("securitypolicyviolation", (e) =>
 		t.Fatal(fmt.Errorf("failed request changed committed state: %s", after))
 	}
 
-	// A transport failure before any DOM patch must report an error without
-	// retrying and must keep the last committed result.
+	// A transport failure after HTTP headers but before any DOM patch must
+	// report an error without Datastar retries and keep committed results.
+	// A pre-header reset can be retried by Chromium's HTTP stack, entirely
+	// outside the JavaScript fetch/Datastar retry policy.
 	run(`(() => {
 		const form = document.querySelector('[data-dsx-navigate]');
 		form.querySelector('[name=q]').value = 'transport-drop';
