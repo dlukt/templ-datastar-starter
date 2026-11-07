@@ -133,13 +133,13 @@ func TestDatastarRequestContracts(t *testing.T) {
 		if strings.Contains(strings.ToLower(body), "<!doctype html>") || strings.Contains(body, "data-nonce") || strings.Contains(body, "text/javascript") {
 			t.Fatal("SSE response looked like a document or a script")
 		}
-		if strings.Count(body, "event: datastar-patch-elements") != 2 {
+		if strings.Count(body, "event: datastar-patch-elements") != 3 {
 			t.Fatalf("element events = %d\n%s", strings.Count(body, "event: datastar-patch-elements"), body)
 		}
-		if !strings.Contains(body, "event: datastar-patch-signals") || !strings.Contains(body, `"activityPending":false`) {
+		if !strings.Contains(body, "event: datastar-patch-signals") || !strings.Contains(body, `"activityPending":false`) || !strings.Contains(body, `"navigationURL":"/activities?q=ship"`) {
 			t.Fatalf("signal event missing:\n%s", body)
 		}
-		if !strings.Contains(body, `id="activity-results"`) || !strings.Contains(body, `id="activity-count"`) || !strings.Contains(body, "Ship the board") || !strings.Contains(body, "1 activity") {
+		if !strings.Contains(body, `id="activity-results"`) || !strings.Contains(body, `id="activity-count"`) || !strings.Contains(body, `id="filter-error"`) || !strings.Contains(body, "Ship the board") || !strings.Contains(body, "1 activity") {
 			t.Fatalf("list and count were not one snapshot:\n%s", body)
 		}
 		if strings.Contains(body, "alert(3)") || strings.Contains(body, "zzzz-no-match") || strings.Contains(body, "data-on:click") {
