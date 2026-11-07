@@ -150,6 +150,36 @@ func TestDatastarRequestContracts(t *testing.T) {
 		}
 	})
 
+	t.Run("canonical filtered path is server-authored", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/activities?q=%20toolchain%20&category=task&created=act-006", nil)
+		req.Header.Set("Datastar-Request", "true")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK {
+			t.Fatalf("enhanced GET status = %d", rec.Code)
+		}
+		if !strings.Contains(body, `"navigationURL":"/activities?category=task&q=toolchain"`) {
+			t.Fatalf("SSE lost the normalized, transient-free URL: %s", body)
+		}
+		if strings.Contains(body, `"navigationURL":"/activities?created`) {
+			t.Fatal("SSE exposed the transient created parameter in canonical navigation")
+		}
+	})
+
+	t.Run("unknown category notice is patched", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/activities?category=does-not-exist", nil)
+		req.Header.Set("Datastar-Request", "true")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK || !strings.Contains(body, `id="filter-error"`) ||
+			!strings.Contains(body, "Unknown category.") ||
+			!strings.Contains(body, `"navigationURL":"/activities?category=does-not-exist"`) {
+			t.Fatalf("unknown category SSE is incoherent: %s", body)
+		}
+	})
+
 	t.Run("bad signals are not echoed", func(t *testing.T) {
 		raw := `not-json-<script>alert(4)</script>`
 		req := httptest.NewRequest(http.MethodGet, "/activities?datastar="+url.QueryEscape(raw), nil)
