@@ -22,7 +22,7 @@ templ Activities(v ListView) {
 			</fieldset>
 		</form>
 		@FilterError(v.UnknownCat)
-		<div id="activity-status" role="status">
+		<div id="activity-status" role="status" data-dsx-navigation-sync="clear-text">
 			if v.Status.Show {
 				<p>Created <a href={ v.Status.Href }>{ v.Status.Title }</a>.</p>
 			}
