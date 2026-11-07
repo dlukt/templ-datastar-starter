@@ -30,7 +30,7 @@ templ Site(title string, description string, canonical string, theme string, nex
 templ themeForm(theme string, next string) {
 	<form method="post" action="/theme">
 		if next != "" {
-			<input type="hidden" name="next" value={ next }/>
+			<input type="hidden" name="next" value={ next } data-dsx-navigation-sync="value"/>
 		}
 		<fieldset>
 			<legend>Theme</legend>
