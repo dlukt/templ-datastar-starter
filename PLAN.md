@@ -118,7 +118,10 @@ Priority: **high / release blocker**. Proposed implementation PR: focused.
   module path rather than relying on users hand-editing generated source.
 - Update generated-project instructions for development, production,
   `BASE_URL` or equivalent server config, `go tool templ generate`,
-  `make test` and `make test-e2e`.
+  `make test` and `make test-e2e`. Preserve an optional Air `make dev-watch`
+  workflow for automatic templ generation and Go hot restart. Air must
+  remain strictly development-only; do not require it to build or run
+  the generated project.
 - Run bootstrap against an isolated fresh template copy with a **different
   module path**, then build/test it. Ensure no references to the template
   repository path remain in source imports or generated code.
@@ -298,6 +301,7 @@ Each feature/refactor PR should:
 | Auth adds insecure dev defaults or client-held tokens | Threat model, Go-owned authorization, secure sessions, no secrets |
 | CI marks skipped Chromium tests green | Distinguish Go suite pass from actual browser acceptance |
 | Documentation promises unimplemented features | Update README alongside working code, not ahead of it |
+| Developer hot reload weakens strict CSP | Keep Air's nonce-less inline browser proxy disabled; watch/rebuild server without changing CSP |
 
 ### Review checkpoints
 

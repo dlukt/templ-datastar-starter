@@ -2,3 +2,6 @@
 *.exe
 coverage.out
 .DS_Store
+
+# Local Air watcher output (never part of production artifacts)
+/.air-tmp/

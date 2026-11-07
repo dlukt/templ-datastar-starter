@@ -63,7 +63,9 @@ ORM, auth provider, cloud platform or deployment target.
   references and generated templ code must resolve without manual grep/replace.
 - Document the exact prerequisites and short commands for development, build,
   tests and production. Default configuration runs locally without external
-  services; production configuration is explicit and validated.
+  services; production configuration is explicit and validated. Provide
+  optional Go/templ **hot restart** via Air for local development, without
+  requiring Air or a browser reload proxy in production or basic setup.
 - The resulting project has a generic, useful home page, health endpoint,
   shared layout, error handling, and obvious extension points for routing,
   view models, handlers and static assets.

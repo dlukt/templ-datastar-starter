@@ -1,4 +1,4 @@
-.PHONY: dev build test test-e2e generate fmt tidy css
+.PHONY: dev dev-watch build test test-e2e generate fmt tidy css
 
 .DEFAULT_GOAL := test
 
@@ -14,6 +14,12 @@ tidy:
 
 dev: generate
 	go run ./cmd/server
+
+# Optional Air hot-restart workflow; plain `make dev` requires no extra tool.
+# Air is not a production dependency and the browser proxy stays off (nonce CSP).
+dev-watch:
+	@command -v air >/dev/null 2>&1 || { echo 'Air is not installed. Run: go install github.com/air-verse/air@v1.67.4'; exit 1; }
+	air -c .air.toml
 
 build: generate
 	mkdir -p bin
