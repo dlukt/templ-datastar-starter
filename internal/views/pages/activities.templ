@@ -21,9 +21,7 @@ templ Activities(v ListView) {
 				<a href="/activities" data-dsx-navigation-sync="hide-without-query" hidden?={ v.Query == "" && v.Category == "" }>Clear filter</a>
 			</fieldset>
 		</form>
-		if v.UnknownCat {
-			<p id="filter-error" class="error">Unknown category.</p>
-		}
+		@FilterError(v.UnknownCat)
 		<div id="activity-status" role="status">
 			if v.Status.Show {
 				<p>Created <a href={ v.Status.Href }>{ v.Status.Title }</a>.</p>
@@ -62,6 +60,14 @@ templ activityCard(item ActivityCard) {
 		<p><time datetime={ item.Datetime }>{ item.DisplayTime }</time></p>
 		<p class="body">{ item.Body }</p>
 	</article>
+}
+
+templ FilterError(unknown bool) {
+	<p id="filter-error" class="error">
+		if unknown {
+			Unknown category.
+		}
+	</p>
 }
 
 templ ActivityCount(label string) {
