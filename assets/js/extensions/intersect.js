@@ -74,6 +74,7 @@ attribute({
         if (once && !visible) continue;
         if (getPath(path) !== visible) mergePaths([[path, visible]]);
         if (once && visible) {
+          active = false;
           observer.disconnect();
           break;
         }
