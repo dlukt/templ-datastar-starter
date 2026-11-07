@@ -1,4 +1,4 @@
-# ADR 0001: shadcn-templ gate and shared tokens
+# ADR 0001: shadcn-templ gate and design tokens
 
 Status: accepted for the design-system foundation. The Datastar request adapter is [ADR 0002](0002-datastar-request-contract.md).
 
@@ -6,7 +6,7 @@ Status: accepted for the design-system foundation. The Datastar request adapter 
 
 Adopt shadcn-templ v2.0.0 (MIT) as the UI kit. Do not fall back to a second component library.
 
-Shared choices, for the HTMX starter to copy:
+Design-system choices for this starter:
 
 - Style: named preset `nova` (`base-nova`)
 - Base color: `neutral`
@@ -50,7 +50,6 @@ Not verified, and not claimed:
 
 - Tooltip popup geometry. Focus set `data-open` on `#spike-tip`, but that node was not `hidden` to start with; the `hidden` attribute is on the portal ancestor. Without compiled Tailwind, a box-size check is not evidence.
 - Menu box visibility after morph. Keyboard focus worked. `getBoundingClientRect` was empty because this harness did not load compiled utilities.
-- Byte identity with `dlukt/templ-htmx-starter`. That repo has no `tokens.css` yet. This file is the contract to copy. Do not edit it unilaterally.
 - Playwright in CI. There is no workflow for that in this milestone.
 
 ## CSP

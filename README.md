@@ -71,7 +71,7 @@ The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.
 
 This server serves the shadcn-templ v2.0.0 behavior bundle and the Datastar v1.0.4 core bundle from this origin. It adds `github.com/Oudwins/tailwind-merge-go` v0.2.2, which the copied `utils` package uses to merge classes, and `github.com/starfederation/datastar-go` v1.2.2, which frames SSE patches. It does not enable SDK compression.
 
-`assets/css/tokens.css` is the shared token file. The HTMX starter does not have that file yet, so byte identity is not verified. Copy this file as-is when that milestone lands. Do not edit it in only one repo.
+`assets/css/tokens.css` is this starter's authoritative token file. Components and application styles should reuse those semantic tokens.
 
 Preset recorded in `components.json`: nova, base color neutral, lucide icons, system font stack. No remote font and no icon CDN.
 
@@ -83,7 +83,7 @@ The server sets `ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, and `IdleTim
 
 `POST /theme` and `POST /activities` are the state-changing routes. Both require a same-origin `Origin` or `Referer`. Responses use `Referrer-Policy: same-origin`, so a real same-origin form post still sends `Origin`. `no-referrer` would make the browser send `Origin: null` and the post would be rejected. A cross-site post, including `Origin: null`, is rejected. There is no session. This is the CSRF check for the theme cookie and for creating an activity, not an auth system.
 
-The activity store is in memory. A restart drops created entries and restores the six fixtures. There is no database and no identity provider. Create fields are `title` (required, 80 characters), `body` (required, 500 characters), and `category` (`note`, `task`, or `event`). Fixture ids, titles, categories, and timestamps in `internal/activity/fixtures.go` are the contract for the HTMX starter. That repo does not have this file yet, so identity is unverified.
+The activity store is in memory. A restart drops created entries and restores the six fixtures. There is no database and no identity provider. Create fields are `title` (required, 80 characters), `body` (required, 500 characters), and `category` (`note`, `task`, or `event`). Fixture ids, titles, categories, and timestamps are defined in `internal/activity/fixtures.go`.
 
 No secrets are read from the environment. `BASE_URL` with userinfo is rejected so credentials cannot land in the canonical link.
 
@@ -95,7 +95,7 @@ https://github.com/dlukt/templ-datastar-starter/generate
 
 The module path is `github.com/dlukt/templ-datastar-starter`. After you create a repo from this template, change that path in `go.mod` and in the Go imports, then run `make tidy` and `make test`. Set `BASE_URL` to the public origin.
 
-Screenshots, `COMPARISON.md`, and the full acceptance matrix are later milestones.
+Screenshots and the full acceptance matrix are later milestones.
 
 ## What this milestone verifies
 
@@ -120,6 +120,5 @@ Verified here:
 Not verified here:
 
 - A browser with JavaScript disabled was not driven. Filtering, creating, and detail links are normal HTML, but that path was not clicked in a browser. Refresh and Back/Forward were not driven either; they are ordinary document navigations.
-- Byte identity of `tokens.css` and of the activity fixtures with the HTMX starter. Those copies do not exist there yet.
 - Tooltip popup geometry, and menu box size after a morph. Keyboard open, focus, and Escape were checked locally in Chromium for this gallery. Morph after a Datastar patch is a later issue.
 - `@get` / `@post` on the filter and create controls, shareable enhanced history, load-more, and relative-time labels. The server can already answer a Datastar request. The controls do not send one yet.
