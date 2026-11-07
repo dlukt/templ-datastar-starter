@@ -26,6 +26,7 @@ templ Base(title string, description string, canonical string, theme string) {
 			<span id="csp-probe" hidden data-signals:cspprobe="0" data-text="$cspprobe" data-init="$cspprobe = 1"></span>
 			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/datastar.js"></script>
 			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/query.js"></script>
+			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/navigate.js"></script>
 			@components.Scripts()
 			<script defer nonce={ templ.GetNonce(ctx) } src="/assets/js/app.js"></script>
 		</body>
