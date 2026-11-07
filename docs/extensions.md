@@ -77,6 +77,11 @@ this form. Only the latest successful request can push a URL, and the URL is
 committed **after** both the HTML patch and canonical path arrive. An
 incomplete or interrupted stream **after any DOM patch** triggers a reload
 of the last committed URL, including when the Datastar request rejects.
+That "uncommitted DOM" state is retained across canceled requests: if the
+replacement fails before receiving any patches of its own, the client still
+reloads the last committed SSR URL instead of leaving the predecessor's
+partially rendered results on screen.
+
 Finite navigation disables transport retries with `retryMaxCount: 0` (the
 pinned Datastar Core transport otherwise retries network exceptions even
 with `retry: "never"`).
@@ -113,6 +118,10 @@ also patches its error notice through templ on every filter response.
 region. This is not a generic client-side router, and it does not enhance
 POST/create flows, infinite scrolling, or cross-route navigation. Named
 submitters and buttons overriding form submission retain native behavior.
+When a native submitter is used during an in-flight enhanced GET, the plugin
+first aborts and awaits the Datastar transport's submit-listener cleanup,
+then reissues the native form submission with its original submitter.
+This avoids the pinned Datastar transport swallowing the fallback submit.
 A failed request leaves the last committed URL and results unchanged and
 shows a short accessible status. Do not include confidential data in URL
 filters. Browser tests cover normal submission, Back/Forward, stale
