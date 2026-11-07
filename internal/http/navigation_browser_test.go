@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -20,6 +21,7 @@ func TestDatastarServerNavigationBrowser(t *testing.T) {
 
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
+	var partialRequests atomic.Int32
 	inner := mustHandler(t, "http://127.0.0.1:8080")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/activities" && r.Header.Get("Datastar-Request") == "true" {
@@ -36,6 +38,21 @@ func TestDatastarServerNavigationBrowser(t *testing.T) {
 				}
 			case "offline":
 				http.Error(w, "temporarily unavailable", http.StatusServiceUnavailable)
+				return
+			case "partial":
+				partialRequests.Add(1)
+				// Send a valid element patch, then forcibly truncate the
+				// chunked SSE connection. This must reject after Datastar
+				// already patched the DOM, without an automatic retry.
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.Header().Set("Cache-Control", "no-cache")
+				w.WriteHeader(http.StatusOK)
+				_, _ = fmt.Fprint(w, "event: datastar-patch-elements\ndata: selector #activity-results\ndata: mode outer\ndata: elements <div id=\"activity-results\"><p>PARTIAL-NAV-STREAM</p></div>\n\n")
+				w.(http.Flusher).Flush()
+				conn, _, err := w.(http.Hijacker).Hijack()
+				if err == nil {
+					_ = conn.Close()
+				}
 				return
 			}
 		}
@@ -194,5 +211,33 @@ document.addEventListener("securitypolicyviolation", (e) =>
 	}
 	if !strings.HasPrefix(after, "/activities?q=ship|") || !strings.Contains(after, "Ship the board") {
 		t.Fatal(fmt.Errorf("failed request changed committed state: %s", after))
+	}
+
+	// A failed connection after a Datastar element patch must restore the
+	// previous committed document, not leave a mixed URL/list/form state.
+	// The session flag confirms the damaged fragment reached Datastar first.
+	run(`document.addEventListener("datastar-fetch", e => {
+		if (e.detail?.type === "datastar-patch-elements" &&
+		    e.detail.argsRaw?.elements?.includes("PARTIAL-NAV-STREAM")) {
+			sessionStorage.setItem("dsxSawPartialPatch", "yes");
+		}
+	})`)
+	var beforeReload float64
+	if err := browser.evalInto(ctx, session, `performance.timeOrigin`, &beforeReload); err != nil {
+		t.Fatal(err)
+	}
+	run(`(() => {
+		const form = document.querySelector('[data-dsx-navigate]');
+		form.querySelector('[name=q]').value = 'partial';
+		form.requestSubmit();
+	})()`)
+	wait(fmt.Sprintf(`performance.timeOrigin !== %.0f &&
+		location.pathname + location.search === "/activities?q=ship" &&
+		document.querySelector("#activity-count")?.textContent === "1 activity" &&
+		document.querySelector("#activity-results")?.textContent.includes("Ship the board") &&
+		document.querySelector("#create-activity")?.getAttribute("action") === "/activities?q=ship" &&
+		sessionStorage.getItem("dsxSawPartialPatch") === "yes"`, beforeReload))
+	if got := partialRequests.Load(); got != 1 {
+		t.Fatalf("partial SSE request count = %d, want exactly one (no retries)", got)
 	}
 }
