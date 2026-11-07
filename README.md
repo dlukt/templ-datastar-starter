@@ -1,6 +1,6 @@
 # templ + Datastar starter
 
-Go and templ baseline for a GitHub template. The server renders a complete home page, a component gallery, a no-JS theme switch, shared design tokens, an in-memory Activity Board, `/healthz`, and local CSS/JS from one Go binary. The pinned Datastar core bundle is served from this origin. An optional URL-only signal extension demonstrates Datastar's public plugin API without introducing an application JavaScript controller. GET filters are now progressively enhanced; create actions still use ordinary POST and redirects.
+Go and templ baseline for a GitHub template. The server renders a complete home page, a component gallery, a no-JS theme switch, shared design tokens, an in-memory Activity Board, `/healthz`, and local CSS/JS from one Go binary. The pinned Datastar core bundle is served from this origin. Optional independent Datastar Core extensions demonstrate URL sync, SSR navigation, browser storage and media-query signals without introducing an application JavaScript controller. GET filters are now progressively enhanced; create actions still use ordinary POST and redirects.
 
 `SPEC.md` is the standalone contract. `PLAN.md` is the implementation plan. Do not weaken either to make a task pass.
 
@@ -24,7 +24,7 @@ Node.js is not used. There is no production Node server and no `package.json`.
 | `make tidy` | `go mod tidy` |
 | `make css` | Compile `assets/css/tailwind.css` into the served `assets/css/ui.css` with the pinned Tailwind CLI. Not required for `make test`. |
 
-`make test` is the canonical check. `make test-e2e` is a production-binary smoke for BUILD-01, not a browser suite. Playwright coverage is a later milestone (M4-T2). This PR does not claim those browser tests passed.
+`make test` is the canonical check. `make test-e2e` is a production-binary smoke for BUILD-01, not a browser suite. Chromium/CDP regression tests live in `internal/http/*_browser_test.go` and run with `go test ./...` when Chromium is available; otherwise they skip. `make test-e2e` remains the production-binary HTTP smoke, not the Chromium suite.
 
 ## Run
 
@@ -54,7 +54,7 @@ make build
 ADDR=:8080 BASE_URL=https://example.com ./bin/server
 ```
 
-The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, `assets/js/extensions/query.js`, `assets/js/extensions/navigate.js`, `assets/js/extensions/persist.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
+The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, `assets/js/extensions/query.js`, `assets/js/extensions/navigate.js`, `assets/js/extensions/persist.js`, `assets/js/extensions/media.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
 
 ## Tool pinning
 
@@ -87,7 +87,16 @@ history alone cannot refresh SSR results. The extension is opt-out by removing
 its module script tag, and inert without `data-dsx-query` markup.
 The separate `data-dsx-navigate` extension progressively enhances GET forms using Datastar's own SSE client, commits server-authored canonical URLs after successful patches, and reloads a full SSR document on Back/Forward. The Activity Board enables it for search filters only.
 
-`data-dsx-persist` is a third, independent, optional ES module. It stores **explicitly selected non-sensitive scalar UI signals** in `localStorage` or `sessionStorage`, with application namespaces and safe recovery from invalid or unavailable storage. It must not persist server-owned filters, credentials or private data. See [docs/extensions.md](docs/extensions.md) for the syntax, limitations and security considerations.
+`data-dsx-persist` is a third, independent, optional ES module. It stores **explicitly selected non-sensitive scalar UI signals** in `localStorage` or `sessionStorage`, with application namespaces and safe recovery from invalid or unavailable storage. It must not persist server-owned filters, credentials or private data.
+
+`data-dsx-media` is the fourth, standalone module. It maps CSS media queries
+(e.g. dark-color-scheme preference, reduced motion and viewport breakpoints)
+to explicitly declared boolean Datastar signals. It updates automatically,
+cleans up listeners on DOM removal, and does not change the server's theme
+cookie, browser history or stored preferences.
+
+See [docs/extensions.md](docs/extensions.md) for syntax, limitations and
+security considerations.
 
 ## Security notes for this milestone
 

@@ -198,3 +198,57 @@ A failed request leaves the last committed URL and results unchanged and
 shows a short accessible status. Do not include confidential data in URL
 filters. Browser tests cover normal submission, Back/Forward, stale
 responses from different URLs, failure handling and CSP compatibility.
+
+
+## `data-dsx-media` — reactive CSS media query signals
+
+Source: `assets/js/extensions/media.js`. The module independently registers a
+Datastar Core v1.0.4 attribute and has no dependencies other than the already
+self-hosted Datastar bundle. With no `data-dsx-media` attribute it is inert;
+the optional module script can be removed entirely.
+
+Use semicolon-separated `booleanSignal=media query` bindings:
+
+```html
+<div
+  data-signals="{ui: {prefersDark: false, reduceMotion: false, compact: false}}"
+  data-dsx-media="ui.prefersDark=(prefers-color-scheme: dark); ui.reduceMotion=(prefers-reduced-motion: reduce); ui.compact=(max-width: 768px)"
+>
+  <output data-text="$ui.compact ? 'Compact' : 'Wide'"></output>
+</div>
+```
+
+- Each target must be a **predeclared boolean Datastar signal**. The plugin
+  initializes it from `window.matchMedia(query).matches`, then subscribes to
+  `MediaQueryList` `change` events. No polling, fetch, client router,
+  storage, Node runtime, bundler or additions to `app.js`.
+- Media queries can be standard viewport breakpoints, color-scheme and
+  reduced-motion preferences, contrast, print media, and compound queries.
+  Separate bindings with **semicolons**, not commas (commas can be part of
+  CSS media query syntax). The first `=` separates the path and query.
+- A single attribute accepts 1–16 unique, **non-overlapping** signal paths.
+  Safe dotted paths are supported (e.g. `ui.compact`). Reserved JavaScript
+  prototype segments are blocked. Each signal path is limited to 128
+  characters, each media query to 512 characters.
+- The listeners are attached **before** the initial snapshot is committed
+  with a single Datastar `mergePaths` update. Modern
+  `addEventListener('change')` is used when available, with a legacy
+  `addListener` fallback for older WebViews. No `matchMedia` support means
+  server-rendered defaults remain unchanged.
+- When the owning element is removed/morphed, Datastar runs the returned
+  cleanup, removing all listeners. As with the other extensions, give each
+  signal a single owner; do **not** combine the same media-owned signal with
+  `data-dsx-query` or `data-dsx-persist`.
+
+**Important:** `prefers-color-scheme` reflects the **operating-system/browser
+preference**, not necessarily this starter's selected `theme` cookie. This
+plugin does not override user-selected themes or automatically rewrite
+CSS classes. Prefer native CSS media queries for purely visual layout and
+animation rules; use `data-dsx-media` when application *behavior* or content
+needs a boolean preference/viewport signal. Signals become accurate when
+JavaScript initializes, so keep SSR defaults usable without JavaScript.
+
+The real Chromium regression exercises initial matches, live breakpoint and
+preference changes, listener cleanup after owner removal, and strict CSP
+nonce compatibility.
+
