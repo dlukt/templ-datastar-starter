@@ -56,6 +56,10 @@ func TestDatastarServerNavigationBrowser(t *testing.T) {
 				w.WriteHeader(http.StatusOK)
 				_, _ = fmt.Fprint(w, ": transport interrupted before patch\n\n")
 				w.(http.Flusher).Flush()
+				// Give Chromium a chance to receive the response headers
+				// before the socket is torn down; otherwise the test can
+				// inadvertently exercise Chrome's pre-header GET replay.
+				time.Sleep(25 * time.Millisecond)
 				conn, _, err := w.(http.Hijacker).Hijack()
 				if err == nil {
 					_ = conn.Close()
