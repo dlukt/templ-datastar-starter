@@ -1,0 +1,198 @@
+package http
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestDatastarServerNavigationBrowser(t *testing.T) {
+	chrome := findChrome(t)
+	if chrome == "" {
+		t.Skip("no Chromium found; set CHROME to verify enhanced GET navigation")
+	}
+
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	inner := mustHandler(t, "http://127.0.0.1:8080")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/activities" && r.Header.Get("Datastar-Request") == "true" {
+			switch r.URL.Query().Get("q") {
+			case "toolchain":
+				select {
+				case entered <- struct{}{}:
+				default:
+				}
+				select {
+				case <-release:
+				case <-r.Context().Done():
+					return
+				}
+			case "offline":
+				http.Error(w, "temporarily unavailable", http.StatusServiceUnavailable)
+				return
+			}
+		}
+		inner.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	profile, err := os.MkdirTemp("", "dsx-navigation-chrome-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(profile)
+
+	cmd := exec.CommandContext(ctx, chrome,
+		"--headless=new", "--disable-gpu", "--no-sandbox",
+		"--remote-debugging-port=0", "--remote-allow-origins=*",
+		"--user-data-dir="+profile, "about:blank",
+	)
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() }()
+
+	wsURL, err := waitDevtools(ctx, stderr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser, err := dialCDP(ctx, wsURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer browser.Close()
+	var target struct {
+		TargetID string `json:"targetId"`
+	}
+	if err := browser.call(ctx, "Target.createTarget", map[string]any{"url": "about:blank"}, &target); err != nil {
+		t.Fatal(err)
+	}
+	var attached struct {
+		SessionID string `json:"sessionId"`
+	}
+	if err := browser.call(ctx, "Target.attachToTarget", map[string]any{
+		"targetId": target.TargetID, "flatten": true,
+	}, &attached); err != nil {
+		t.Fatal(err)
+	}
+	session := attached.SessionID
+	if err := browser.callSession(ctx, session, "Page.enable", map[string]any{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := browser.callSession(ctx, session, "Page.addScriptToEvaluateOnNewDocument", map[string]any{
+		"source": `window.__navigationCSP = [];
+document.addEventListener("securitypolicyviolation", (e) =>
+  window.__navigationCSP.push(e.violatedDirective + " " + e.blockedURI));`,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := browser.callSession(ctx, session, "Page.navigate", map[string]any{
+		"url": srv.URL + "/activities",
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	wait := func(expr string) {
+		t.Helper()
+		if err := browser.waitExpr(ctx, session, expr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(expr string) {
+		t.Helper()
+		if err := browser.eval(ctx, session, expr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wait(`document.querySelector('[data-dsx-navigate]')?.dataset.dsxNavigateActive === "true"`)
+	wait(`document.querySelector("#activity-count")?.textContent === "6 activities"`)
+
+	run(`(() => {
+		const form = document.querySelector('[data-dsx-navigate]');
+		form.querySelector('[name=q]').value = ' ship ';
+		form.requestSubmit();
+	})()`)
+	wait(`location.pathname + location.search === "/activities?q=ship" &&
+		document.querySelector("#activity-count")?.textContent === "1 activity" &&
+		document.querySelector("#activity-results")?.textContent.includes("Ship the board")`)
+	wait(`document.querySelector("#create-activity")?.getAttribute("action") === "/activities?q=ship" &&
+		document.querySelector('input[name=next]')?.value === "/activities?q=ship" &&
+		document.querySelector('[data-dsx-navigation-sync="hide-without-query"]')?.hidden === false &&
+		document.querySelector('link[rel=canonical]')?.href === "http://127.0.0.1:8080/activities?q=ship"`)
+
+	// Back/Forward reloads SSR instead of restoring a stale DOM snapshot.
+	run("history.back()")
+	wait(`location.pathname + location.search === "/activities" &&
+		document.querySelector("#activity-count")?.textContent === "6 activities" &&
+		document.querySelector('[name=q]')?.value === ""`)
+	wait(`document.querySelector('[data-dsx-navigate]')?.dataset.dsxNavigateActive === "true"`)
+	run("history.forward()")
+	wait(`location.pathname + location.search === "/activities?q=ship" &&
+		document.querySelector("#activity-count")?.textContent === "1 activity"`)
+	wait(`document.querySelector('[data-dsx-navigate]')?.dataset.dsxNavigateActive === "true"`)
+
+	// A different-URL request cannot overwrite a more recent filter result.
+	run(`(() => {
+		const form = document.querySelector('[data-dsx-navigate]');
+		form.querySelector('[name=q]').value = 'toolchain';
+		form.requestSubmit();
+	})()`)
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("first enhanced request never reached the server")
+	}
+	run(`(() => {
+		const form = document.querySelector('[data-dsx-navigate]');
+		form.querySelector('[name=q]').value = 'ship';
+		form.requestSubmit();
+	})()`)
+	wait(`location.search === "?q=ship" &&
+		document.querySelector("#activity-results")?.textContent.includes("Ship the board")`)
+	close(release)
+	time.Sleep(150 * time.Millisecond)
+	var result string
+	if err := browser.evalInto(ctx, session, `JSON.stringify({
+		path: location.pathname + location.search,
+		count: document.querySelector("#activity-count")?.textContent,
+		results: document.querySelector("#activity-results")?.textContent,
+		csp: window.__navigationCSP || []
+	})`, &result); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(result, "\"path\":\"/activities?q=ship\"") ||
+		!strings.Contains(result, "\"count\":\"1 activity\"") ||
+		!strings.Contains(result, "Ship the board") ||
+		strings.Contains(result, "Pin the toolchain") ||
+		!strings.Contains(result, "\"csp\":[]") {
+		t.Fatalf("stale result, wrong URL or CSP violation: %s", result)
+	}
+
+	// A non-200 enhanced response cannot push history or patch the list.
+	run(`(() => {
+		const form = document.querySelector('[data-dsx-navigate]');
+		form.querySelector('[name=q]').value = 'offline';
+		form.requestSubmit();
+	})()`)
+	wait(`document.querySelector("[data-dsx-navigation-status]")?.textContent.includes("Could not update results")`)
+	var after string
+	if err := browser.evalInto(ctx, session, `location.pathname + location.search + "|" +
+		document.querySelector("#activity-results")?.textContent`, &after); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(after, "/activities?q=ship|") || !strings.Contains(after, "Ship the board") {
+		t.Fatal(fmt.Errorf("failed request changed committed state: %s", after))
+	}
+}
