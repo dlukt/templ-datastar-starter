@@ -24,6 +24,7 @@ func TestDatastarServerNavigationBrowser(t *testing.T) {
 	release := make(chan struct{})
 	nativeEntered := make(chan struct{}, 1)
 	var partialRequests atomic.Int32
+	var transportDrops atomic.Int32
 	inner := mustHandler(t, "http://127.0.0.1:8080")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/activities" && r.Header.Get("Datastar-Request") == "true" {
@@ -40,6 +41,15 @@ func TestDatastarServerNavigationBrowser(t *testing.T) {
 				}
 			case "offline":
 				http.Error(w, "temporarily unavailable", http.StatusServiceUnavailable)
+				return
+			case "transport-drop":
+				transportDrops.Add(1)
+				// Drop before sending headers to exercise Datastar's
+				// network-exception retry path (not just HTTP 503).
+				conn, _, err := w.(http.Hijacker).Hijack()
+				if err == nil {
+					_ = conn.Close()
+				}
 				return
 			case "partial", "partial-hold":
 				if r.URL.Query().Get("q") == "partial" {
@@ -224,6 +234,26 @@ document.addEventListener("securitypolicyviolation", (e) =>
 	}
 	if !strings.HasPrefix(after, "/activities?q=ship|") || !strings.Contains(after, "Ship the board") {
 		t.Fatal(fmt.Errorf("failed request changed committed state: %s", after))
+	}
+
+	// A transport failure before any DOM patch must report an error without
+	// retrying and must keep the last committed result.
+	run(`(() => {
+		const form = document.querySelector('[data-dsx-navigate]');
+		form.querySelector('[name=q]').value = 'transport-drop';
+		form.requestSubmit();
+	})()`)
+	wait(`document.querySelector("[data-dsx-navigation-status]")?.textContent.includes("Could not update results")`)
+	if got := transportDrops.Load(); got != 1 {
+		t.Fatalf("dropped transport request count = %d, want one (no automatic retries)", got)
+	}
+	var afterDrop string
+	if err := browser.evalInto(ctx, session, `location.pathname + location.search + "|" +
+		document.querySelector("#activity-results")?.textContent`, &afterDrop); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(afterDrop, "/activities?q=ship|") || !strings.Contains(afterDrop, "Ship the board") {
+		t.Fatalf("failed transport mutated the committed result: %s", afterDrop)
 	}
 
 	// A failed connection after a Datastar element patch must restore the
