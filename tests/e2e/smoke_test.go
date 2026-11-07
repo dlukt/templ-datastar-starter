@@ -109,7 +109,7 @@ func TestProductionBinary(t *testing.T) {
 		t.Fatalf("detail status=%d body=%s", detail.StatusCode, detailBody)
 	}
 
-	for _, path := range []string{"/assets/css/tokens.css", "/assets/css/app.css", "/assets/css/ui.css", "/assets/js/app.js", "/assets/js/datastar.js", "/assets/js/extensions/query.js", "/assets/js/extensions/navigate.js"} {
+	for _, path := range []string{"/assets/css/tokens.css", "/assets/css/app.css", "/assets/css/ui.css", "/assets/js/app.js", "/assets/js/datastar.js", "/assets/js/extensions/query.js", "/assets/js/extensions/navigate.js", "/assets/js/extensions/persist.js"} {
 		res, err := client.Get(base + path)
 		if err != nil {
 			t.Fatal(err)
