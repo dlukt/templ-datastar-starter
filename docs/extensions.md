@@ -42,3 +42,72 @@ drop-in replacement for Datastar Pro's full `data-query-string` functionality.
 The `dsx-` namespace avoids collisions with official Datastar plugins.
 Future extensions should document lifecycle, SSR/history implications, CSP
 and browser regression tests before being enabled.
+
+## `data-dsx-navigate` — server-backed GET navigation
+
+Source: `assets/js/extensions/navigate.js`, loaded independently in the base
+layout. The module is optional; without it or with JavaScript disabled,
+the form continues to submit normally using GET. No SPA router, Node build
+or custom SSE parser is introduced.
+
+The smallest working integration uses a regular GET form:
+
+```html
+<form method="get" action="/activities" data-dsx-navigate="navigationURL">
+  <input name="q" type="search" />
+  <button type="submit">Filter</button>
+  <p data-dsx-navigation-status role="status" aria-live="polite"></p>
+</form>
+```
+
+The Go handler responds to a request marked `Datastar-Request: true` with a
+**finite** Datastar SSE stream containing (1) at least one element patch and
+(2) a signals patch with a top-level string `navigationURL` containing the
+**normalized canonical path**. For example:
+
+```json
+{"activityPending": false, "navigationURL": "/activities?q=ship"}
+```
+
+The attribute value names that top-level signal field. Datastar Core handles
+the SSE stream and DOM morphs. The extension delegates the fetch to the
+existing Datastar `get` action using form encoding and a per-request
+`AbortController`, so requests to different URLs cancel one another within
+this form. Only the latest successful request can push a URL, and the URL is
+committed **after** both the HTML patch and canonical path arrive. An
+incomplete patch stream triggers a reload of the last committed URL.
+
+URLs are restricted to a **same-origin absolute path on the form's route**.
+The client does not accept an arbitrary host, fragment, or the internal
+`datastar` signal parameter as a canonical URL. Query strings are
+server-authored, not guessed from form input.
+
+`popstate` deliberately performs a **full document reload** so the URL,
+input values, list, count, errors, and canonical link always agree. This
+does not preserve client-only DOM state or implement a SPA router; normal
+links and page refresh work unchanged.
+
+### Dependent state
+
+When server-owned filters change without a page reload, existing forms and
+hidden redirect fields can otherwise keep a stale URL. Explicitly mark
+elements that should follow the committed path:
+
+- `data-dsx-navigation-sync="action"` on a form updates its action.
+- `data-dsx-navigation-sync="value"` on a hidden input updates its value.
+- `data-dsx-navigation-sync="hide-without-query"` on a link hides it when
+  the committed path has no query parameters.
+
+The current page also keeps its `<link rel="canonical">` in sync while
+preserving the configured public origin. The Activity Board uses these
+markers for its create form, theme redirect and Clear filter link. It
+also patches its error notice through templ on every filter response.
+
+**Scope and limits:** Use one enhanced GET-form owner for a shared result
+region. This is not a generic client-side router, and it does not enhance
+POST/create flows, infinite scrolling, or cross-route navigation. Named
+submitters and buttons overriding form submission retain native behavior.
+A failed request leaves the last committed URL and results unchanged and
+shows a short accessible status. Do not include confidential data in URL
+filters. Browser tests cover normal submission, Back/Forward, stale
+responses from different URLs, failure handling and CSP compatibility.
