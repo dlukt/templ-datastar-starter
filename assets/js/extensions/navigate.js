@@ -32,6 +32,9 @@ function syncRouteTargets(path) {
       case "hide-without-query":
         if (el instanceof HTMLElement) el.hidden = url.search === "";
         break;
+      case "clear-text":
+        el.textContent = "";
+        break;
     }
   }
   // A JS-rendering crawler should not see a canonical link for stale filters.
