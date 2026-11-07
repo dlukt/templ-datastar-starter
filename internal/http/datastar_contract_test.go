@@ -3,6 +3,7 @@ package http
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -133,13 +134,13 @@ func TestDatastarRequestContracts(t *testing.T) {
 		if strings.Contains(strings.ToLower(body), "<!doctype html>") || strings.Contains(body, "data-nonce") || strings.Contains(body, "text/javascript") {
 			t.Fatal("SSE response looked like a document or a script")
 		}
-		if strings.Count(body, "event: datastar-patch-elements") != 2 {
+		if strings.Count(body, "event: datastar-patch-elements") != 3 {
 			t.Fatalf("element events = %d\n%s", strings.Count(body, "event: datastar-patch-elements"), body)
 		}
-		if !strings.Contains(body, "event: datastar-patch-signals") || !strings.Contains(body, `"activityPending":false`) {
+		if !strings.Contains(body, "event: datastar-patch-signals") || !strings.Contains(body, `"activityPending":false`) || !strings.Contains(body, `"navigationURL":"/activities?q=ship"`) {
 			t.Fatalf("signal event missing:\n%s", body)
 		}
-		if !strings.Contains(body, `id="activity-results"`) || !strings.Contains(body, `id="activity-count"`) || !strings.Contains(body, "Ship the board") || !strings.Contains(body, "1 activity") {
+		if !strings.Contains(body, `id="activity-results"`) || !strings.Contains(body, `id="activity-count"`) || !strings.Contains(body, `id="filter-error"`) || !strings.Contains(body, "Ship the board") || !strings.Contains(body, "1 activity") {
 			t.Fatalf("list and count were not one snapshot:\n%s", body)
 		}
 		if strings.Contains(body, "alert(3)") || strings.Contains(body, "zzzz-no-match") || strings.Contains(body, "data-on:click") {
@@ -147,6 +148,47 @@ func TestDatastarRequestContracts(t *testing.T) {
 		}
 		if strings.Contains(body, "event: ") && strings.Contains(body, "execute") {
 			t.Fatal("response contained an execute-script event")
+		}
+	})
+
+	t.Run("canonical filtered path is server-authored", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/activities?q=%20toolchain%20&category=task&created=act-006", nil)
+		req.Header.Set("Datastar-Request", "true")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK {
+			t.Fatalf("enhanced GET status = %d", rec.Code)
+		}
+		// The SDK's JSON encoder may escape '&' as \\u0026. Decode the
+		// SSE signal JSON instead of matching its wire representation.
+		var signals struct {
+			NavigationURL string `json:"navigationURL"`
+		}
+		const prefix = "data: signals "
+		index := strings.Index(body, prefix)
+		if index == -1 {
+			t.Fatalf("SSE contains no signal payload: %s", body)
+		}
+		payload := strings.SplitN(body[index+len(prefix):], "\n", 2)[0]
+		if err := json.Unmarshal([]byte(payload), &signals); err != nil {
+			t.Fatalf("decode SSE signal JSON: %v\n%s", err, body)
+		}
+		if signals.NavigationURL != "/activities?category=task&q=toolchain" {
+			t.Fatalf("SSE canonical = %q, want normalized URL without transient parameters", signals.NavigationURL)
+		}
+	})
+
+	t.Run("unknown category notice is patched", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/activities?category=does-not-exist", nil)
+		req.Header.Set("Datastar-Request", "true")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK || !strings.Contains(body, `id="filter-error"`) ||
+			!strings.Contains(body, "Unknown category.") ||
+			!strings.Contains(body, `"navigationURL":"/activities?category=does-not-exist"`) {
+			t.Fatalf("unknown category SSE is incoherent: %s", body)
 		}
 	})
 

@@ -96,7 +96,8 @@ func (h *handler) renderListStream(w http.ResponseWriter, r *http.Request) {
 	err := datastar.WriteSSE(w, r, []datastar.Element{
 		{ID: "activity-results", Component: pages.ActivityResults(cards(snapshot.Items))},
 		{ID: "activity-count", Component: pages.ActivityCount(countLabel(len(snapshot.Items)))},
-	}, datastar.ListSignals{})
+		{ID: "filter-error", Component: pages.FilterError(filter.Category != "" && !snapshot.Known)},
+	}, datastar.ListSignals{NavigationURL: filter.Path()})
 	if err != nil {
 		return
 	}

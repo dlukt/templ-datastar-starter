@@ -1,8 +1,8 @@
 # templ + Datastar starter
 
-Go and templ baseline for a GitHub template. The server renders a complete home page, a component gallery, a no-JS theme switch, shared design tokens, an in-memory Activity Board, `/healthz`, and local CSS/JS from one Go binary. The pinned Datastar core bundle is served from this origin. An optional URL-only signal extension demonstrates Datastar's public plugin API without introducing an application JavaScript controller. Filter and create actions are not attached yet.
+Go and templ baseline for a GitHub template. The server renders a complete home page, a component gallery, a no-JS theme switch, shared design tokens, an in-memory Activity Board, `/healthz`, and local CSS/JS from one Go binary. The pinned Datastar core bundle is served from this origin. An optional URL-only signal extension demonstrates Datastar's public plugin API without introducing an application JavaScript controller. GET filters are now progressively enhanced; create actions still use ordinary POST and redirects.
 
-`SPEC.md` is the shared contract. `PLAN.md` is the implementation plan. Do not weaken either to make a task pass.
+`SPEC.md` is the standalone contract. `PLAN.md` is the implementation plan. Do not weaken either to make a task pass.
 
 ## Prerequisites
 
@@ -54,7 +54,7 @@ make build
 ADDR=:8080 BASE_URL=https://example.com ./bin/server
 ```
 
-The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, `assets/js/extensions/query.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
+The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, `assets/js/extensions/query.js`, `assets/js/extensions/navigate.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
 
 ## Tool pinning
 
@@ -85,7 +85,7 @@ It has no Node/bundler dependency and does not modify `assets/js/app.js`.
 It must **not** be used to mirror server-owned Activity Board filters: browser
 history alone cannot refresh SSR results. The extension is opt-out by removing
 its module script tag, and inert without `data-dsx-query` markup.
-See [docs/extensions.md](docs/extensions.md) for examples, limitations and
+The separate `data-dsx-navigate` extension progressively enhances GET forms using Datastar's own SSE client, commits server-authored canonical URLs after successful patches, and reloads a full SSR document on Back/Forward. The Activity Board enables it for search filters only. See [docs/extensions.md](docs/extensions.md) for examples, limitations and
 security considerations.
 
 ## Security notes for this milestone
@@ -127,11 +127,11 @@ Verified here:
 - No CDN script URL in the document. The vendored bundle contains `http://www.w3.org/1999/xhtml` and `https://data-star.dev/errors`. It does not load them.
 - No Node production server. CSP is `script-src 'self' 'nonce-...'` with no `unsafe-eval` and no `unsafe-inline`. New module requirements are `tailwind-merge-go` v0.2.2 and `datastar-go` v1.2.2.
 - shadcn-templ v2.0.0 components are copied into this repo. Tailwind v4.3.4 compiled `assets/css/ui.css`.
-- An ordinary `GET /activities` is a full document. The same URL with `Datastar-Request: true` is an SDK event stream that patches the result list and the count from one snapshot, plus `{"activityPending":false}`. An invalid enhanced form post is a 200 HTML patch of the create form, because the pinned client drops any non-200 body. A no-JS invalid post stays 422. A JSON body on an enhanced post is 415. User data in the patch is escaped and is not an attribute expression. Signals do not change the filter.
+- An ordinary `GET /activities` is a full document. The same URL with `Datastar-Request: true` is an SDK event stream that patches the result list, count and unknown-category notice from one snapshot, plus `{"activityPending":false,"navigationURL":"..."}`. An invalid enhanced form post is a 200 HTML patch of the create form, because the pinned client drops any non-200 body. A no-JS invalid post stays 422. A JSON body on an enhanced post is 415. User data in the patch is escaped and is not an attribute expression. Signals do not change the filter.
 - A local Chromium load covers keyboard open, focus, and Escape for the dialog and menu, tooltip open on focus, shared `--popover` in light and dark, and `prefers-reduced-motion` forcing the overlay duration to `0s`. The same browser ran the nonce-mode probe. That is not the Playwright suite and it did not run in CI. Gallery checks run at 1280px and 390px when Chromium is present. `go test` skips them when it is not.
 
 Not verified here:
 
 - A browser with JavaScript disabled was not driven. Filtering, creating, and detail links are normal HTML, but that path was not clicked in a browser. Refresh and Back/Forward were not driven either; they are ordinary document navigations.
 - Tooltip popup geometry, and menu box size after a morph. Keyboard open, focus, and Escape were checked locally in Chromium for this gallery. Morph after a Datastar patch is a later issue.
-- `@get` / `@post` on the filter and create controls, shareable enhanced history, load-more, and relative-time labels. The server can already answer a Datastar request. The controls do not send one yet.
+- Enhanced create (`@post`), load-more, relative-time labels, and a no-reload Back/Forward strategy. GET filter navigation is implemented with an SSR fallback; its Chromium regression test is included but still needs to be run with the pinned Go toolchain.

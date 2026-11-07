@@ -5,7 +5,7 @@ import "github.com/dlukt/templ-datastar-starter/internal/views/components"
 templ Activities(v ListView) {
 	@components.Site("Activities", "Search and add activities. This list is server-rendered and works without JavaScript.", v.Canonical, v.Theme, v.Next, "activities") {
 		<h1>Activities</h1>
-		<form method="get" action="/activities" role="search">
+		<form method="get" action="/activities" role="search" data-dsx-navigate="navigationURL">
 			<fieldset>
 				<legend>Filter activities</legend>
 				<label for="filter-q">Search</label>
@@ -17,15 +17,12 @@ templ Activities(v ListView) {
 					}
 				</select>
 				<button type="submit">Filter</button>
-				if v.Query != "" || v.Category != "" {
-					<a href="/activities">Clear filter</a>
-				}
+				<p role="status" aria-live="polite" data-dsx-navigation-status></p>
+				<a href="/activities" data-dsx-navigation-sync="hide-without-query" hidden?={ v.Query == "" && v.Category == "" }>Clear filter</a>
 			</fieldset>
 		</form>
-		if v.UnknownCat {
-			<p id="filter-error" class="error">Unknown category.</p>
-		}
-		<div id="activity-status" role="status">
+		@FilterError(v.UnknownCat)
+		<div id="activity-status" role="status" data-dsx-navigation-sync="clear-text">
 			if v.Status.Show {
 				<p>Created <a href={ v.Status.Href }>{ v.Status.Title }</a>.</p>
 			}
@@ -65,6 +62,14 @@ templ activityCard(item ActivityCard) {
 	</article>
 }
 
+templ FilterError(unknown bool) {
+	<p id="filter-error" class="error">
+		if unknown {
+			Unknown category.
+		}
+	</p>
+}
+
 templ ActivityCount(label string) {
 	<p id="activity-count">{ label }</p>
 }
@@ -81,7 +86,7 @@ templ ActivityResults(items []ActivityCard) {
 }
 
 templ CreateActivityForm(form CreateForm) {
-	<form id="create-activity" method="post" action={ form.Action }>
+	<form id="create-activity" method="post" action={ form.Action } data-dsx-navigation-sync="action">
 		<fieldset>
 			<legend>New activity</legend>
 			if form.Invalid {

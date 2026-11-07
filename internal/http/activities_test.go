@@ -28,6 +28,10 @@ func TestActivitiesDocument(t *testing.T) {
 		`method="get"`,
 		`method="post"`,
 		`action="/activities"`,
+		`data-dsx-navigate="navigationURL"`,
+		`data-dsx-navigation-status`,
+		`data-dsx-navigation-sync="action"`,
+		`data-dsx-navigation-sync="value"`,
 		`id="activity-results"`,
 		`id="activity-count"`,
 		"6 activities",
@@ -42,8 +46,8 @@ func TestActivitiesDocument(t *testing.T) {
 			t.Errorf("list HTML missing %q", want)
 		}
 	}
-	if strings.Count(body, "<script") != 3 || !strings.Contains(body, `src="/assets/js/shadcn-templ-`) || !strings.Contains(body, `src="/assets/js/datastar.js"`) || strings.Contains(body, "<script>") {
-		t.Fatalf("script tags = %d, want the local Datastar bundle, the app script, and the behavior bundle", strings.Count(body, "<script"))
+	if strings.Count(body, "<script") != 5 || !strings.Contains(body, `src="/assets/js/shadcn-templ-`) || !strings.Contains(body, `src="/assets/js/datastar.js"`) || strings.Contains(body, "<script>") {
+		t.Fatalf("script tags = %d, want Datastar, two extensions, app and UI behavior bundles", strings.Count(body, "<script"))
 	}
 	for _, banned := range []string{"data-query-string", "data-replace-url", "jsdelivr", "unpkg.com", "<script>alert", "unsafe-eval"} {
 		if strings.Contains(strings.ToLower(body), banned) {
