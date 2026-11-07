@@ -97,6 +97,8 @@ elements that should follow the committed path:
 - `data-dsx-navigation-sync="value"` on a hidden input updates its value.
 - `data-dsx-navigation-sync="hide-without-query"` on a link hides it when
   the committed path has no query parameters.
+- `data-dsx-navigation-sync="clear-text"` clears transient status text after
+  navigation, without affecting any submitted form fields.
 
 The current page also keeps its `<link rel="canonical">` in sync while
 preserving the configured public origin. The Activity Board uses these
