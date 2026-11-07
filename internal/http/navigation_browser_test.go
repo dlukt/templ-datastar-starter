@@ -22,6 +22,7 @@ func TestDatastarServerNavigationBrowser(t *testing.T) {
 
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
+	nativeEntered := make(chan struct{}, 1)
 	var partialRequests atomic.Int32
 	inner := mustHandler(t, "http://127.0.0.1:8080")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -40,20 +41,31 @@ func TestDatastarServerNavigationBrowser(t *testing.T) {
 			case "offline":
 				http.Error(w, "temporarily unavailable", http.StatusServiceUnavailable)
 				return
-			case "partial":
-				partialRequests.Add(1)
-				// Send a valid element patch, then forcibly truncate the
-				// chunked SSE connection. This must reject after Datastar
-				// already patched the DOM, without an automatic retry.
+			case "partial", "partial-hold":
+				if r.URL.Query().Get("q") == "partial" {
+					partialRequests.Add(1)
+				}
+				// Send a real Datastar DOM patch without the canonical
+				// signal. A finite but incomplete stream must never commit.
 				w.Header().Set("Content-Type", "text/event-stream")
 				w.Header().Set("Cache-Control", "no-cache")
 				w.WriteHeader(http.StatusOK)
-				_, _ = fmt.Fprint(w, "event: datastar-patch-elements\ndata: selector #activity-results\ndata: mode outer\ndata: elements <div id=\"activity-results\"><p>PARTIAL-NAV-STREAM</p></div>\n\n")
-				w.(http.Flusher).Flush()
-				conn, _, err := w.(http.Hijacker).Hijack()
-				if err == nil {
-					_ = conn.Close()
+				marker := "PARTIAL-NAV-STREAM"
+				if r.URL.Query().Get("q") == "partial-hold" {
+					marker = "DIRTY-FROM-ABORTED-GET"
 				}
+				_, _ = fmt.Fprintf(w, "event: datastar-patch-elements\ndata: selector #activity-results\ndata: mode outer\ndata: elements <div id=\"activity-results\"><p>%s</p></div>\n\n", marker)
+				w.(http.Flusher).Flush()
+				if r.URL.Query().Get("q") == "partial-hold" {
+					<-r.Context().Done()
+				}
+				return
+			case "hold-native":
+				select {
+				case nativeEntered <- struct{}{}:
+				default:
+				}
+				<-r.Context().Done()
 				return
 			}
 		}
