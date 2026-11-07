@@ -54,6 +54,7 @@ func TestHomeDocument(t *testing.T) {
 		`href="/assets/css/tokens.css"`,
 		`src="/assets/js/app.js"`,
 		`src="/assets/js/datastar.js"`,
+		`src="/assets/js/extensions/query.js"`,
 		`id="csp-probe"`,
 		`id="main"`,
 		"<h1>templ + Datastar starter</h1>",
@@ -88,6 +89,7 @@ func TestLocalAssetsMatchRepoFiles(t *testing.T) {
 		{path: "/assets/css/app.css", repo: "assets/css/app.css", contentType: "text/css"},
 		{path: "/assets/css/tokens.css", repo: "assets/css/tokens.css", contentType: "text/css"},
 		{path: "/assets/js/app.js", repo: "assets/js/app.js", contentType: "text/javascript"},
+		{path: "/assets/js/extensions/query.js", repo: "assets/js/extensions/query.js", contentType: "text/javascript"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			want, err := os.ReadFile(filepath.Join(moduleRoot(t), tc.repo))
