@@ -1,16 +1,15 @@
 # Implementation Plan — Go + templ + Datastar Starter
 
-Status: **Proposed — architecture review required before implementation**  
+Status: **Living implementation plan**  
 Repository: `dlukt/templ-datastar-starter`  
-Baseline: `SPEC.md` (shared contract, identical to HTMX starter)  
-Counterpart: `dlukt/templ-htmx-starter`  
+Baseline: `SPEC.md` (standalone Datastar starter contract)  
 Scope of this PR: **documentation only**; no application implementation or task issues.
 
 ## 1. Purpose and constraints
 
-Implement the same functional, accessible, responsive **Activity Board** in `SPEC.md`, but use **Datastar** rather than HTMX as the browser-facing reactive/hypermedia layer. The result must be a real, reusable GitHub template, not a framework showcase that weakens the shared requirements.
+Implement the accessible, responsive **Activity Board** in `SPEC.md` as a reference application for Go, templ and **Datastar**. The deliverable is a reusable GitHub starter, not a demonstration requiring generic browser-side infrastructure.
 
-The comparable HTMX implementation is described in [its PLAN.md](https://github.com/dlukt/templ-htmx-starter/blob/main/PLAN.md). Architectural commonalities are intentional; Datastar-specific transport, signal ownership, patching, cancellation and browser-history decisions are **not** copied from HTMX.
+Datastar owns declarative client interactions and server-driven HTML updates. Go owns domain logic and rendering. Browser-only JavaScript should stay optional, isolated and justified.
 
 Non-negotiables:
 
@@ -18,7 +17,7 @@ Non-negotiables:
 2. Normal GET forms and POST creation must **work without JavaScript**. Datastar progressively enhances the same business operations.
 3. Backend owns activities, validation, ordering, pagination, filter semantics and view models. No duplicate JS domain state.
 4. Frontend signals are ephemeral, untrusted presentation/input state; canonical **query strings** own shareable filter/pagination state.
-5. Shared shadcn-style design system and a byte-identical `assets/css/tokens.css` file with the HTMX starter.
+5. Consistent shadcn-style design system with one versioned `assets/css/tokens.css` source of truth.
 6. Framework-neutral Web Component for autonomous relative time. Use Datastar's signals for appropriate local UI reactivity, not for a second client-side domain model.
 7. No production Node.js process, mandatory paid Datastar Pro features, live database, auth provider or external services. Build/test tooling may need a JS runtime.
 8. Version pinning, accessibility, security, tests and review before implementation merges. No edits to `SPEC.md` merely to accommodate Datastar.
@@ -31,12 +30,12 @@ Non-negotiables:
 | Rendering | `github.com/a-h/templ` | Complete documents and fragments share view models |
 | Browser | Pinned **Datastar 1.x** (free/core bundle) | Verify current published version, bundle and action semantics |
 | Go integration | Official `starfederation/datastar-go` SDK | Pin tested Go module revision; use SDK for SSE event framing |
-| UI | **shadcn-templ 2.x**, conditional | Beta compatibility gate; match HTMX style/preset and vendor script behavior |
+| UI | **shadcn-templ 2.x**, conditional | Validate preset, styles and vendored script behavior |
 | Styling | Tailwind CSS 4 + shared semantic tokens | Exact token file and same font/icon/preset |
 | Local client reactivity | `data-signals`, `data-bind`, `data-indicator`, `data-show` / `data-class` | Reserve signals for local UI / explicitly submitted inputs |
 | Backend patches | Datastar element patches; SSE for grouped or progressive updates | Default morph by stable IDs, explicit modes for append/replace |
 | Browser-owned time | Small shared `<relative-time>` Custom Element | Must work across replace **and retained-node morph** |
-| E2E | Playwright | Same scenario definitions, viewports and measurements as HTMX |
+| E2E | Playwright | Validate SSR, enhancement, accessibility and browser lifecycle |
 | State | In-memory demo service + injected Clock | Deterministic fixture, explicit non-persistence |
 
 ### 2.1 Datastar version/API gate
@@ -61,7 +60,7 @@ References:
 
 ### 2.2 UI kit and cross-repository design gate
 
-Do **not** blindly assume shadcn-templ 2.x beta is compatible. M1 must validate installation, component generation, pinned scripts bundling, dialog/dropdown/tooltip focus, overlays, animation, and repeated Datastar morphs. The matching HTMX UI choice and preset should be copied when available; if the counterpart is not implemented yet, coordinate the choice before diverging.
+Do **not** blindly assume shadcn-templ 2.x is compatible. M1 must validate installation, component generation, pinned script bundling, dialog/dropdown/tooltip focus, overlays, animation, and repeated Datastar morphs. Record the preset and script choices in this repository.
 
 Record the selected preset, codegen version, base color, font, icon library, semantic token names and expected interactive dependencies. If the beta fails, document a decision and use the **same** fallback UI foundation in both starter repos.
 
@@ -95,7 +94,7 @@ internal/views/
   fragments/                 # reusable patch targets / view-model presentation
 internal/ui/                  # optional wrappers/controller contracts
 assets/
-  css/tokens.css             # versioned, byte-identical to HTMX starter
+  css/tokens.css             # versioned local source of design tokens
   css/app.css
   js/components/             # shared relative-time Web Component
   js/navigation.js           # only if native/Datastar core insufficient for URL history
@@ -105,7 +104,6 @@ tests/e2e/
 docs/adr/
 SPEC.md
 PLAN.md
-COMPARISON.md
 README.md
 ```
 
@@ -115,7 +113,7 @@ README.md
 
 ### 4.1 Consistent design
 
-- One shadcn-templ preset and one typography/icon choice in both starters; byte-identical `tokens.css` initially.
+- One shadcn-templ preset, typography/icon choice and authoritative `tokens.css` for this starter.
 - Semantic CSS variables for backgrounds, text, cards, borders, inputs, focus rings, disabled/error states, radii, elevation, typography, animation durations/easings.
 - Light/dark toggle with system preference initial value and persist user override where appropriate; both templ output and custom elements inherit variables.
 - Prefer **Light DOM** for behavior-only Web Components so Tailwind/shadcn styling applies. Any Shadow DOM requires a documented variable/`::part()` styling contract.
@@ -183,11 +181,11 @@ The **same canonical URLs** must return complete, SEO-relevant HTML on direct na
 
 - The query string from `GET /activities?q=...` is canonical. SSR full-page forms/links already work with JS disabled.
 - Enhanced filtering must commit a normalized, shareable URL only after accepting the intended search/filter state. A **tiny, isolated navigation adapter** may use the native History API (`pushState` / `replaceState`) and `popstate` to coordinate the Datastar fetch and a reload/rehydration as necessary. No general client router or second templating layer.
-- For Back/Forward, make both the URL **and the displayed list/count/filter controls** correspond to the restored state. A full normal navigation on popstate is an acceptable **documented fallback** if a small adapter cannot guarantee correctness; record that trade-off in `COMPARISON.md` instead of claiming SPA-like behavior. Do not depend on stale DOM snapshots.
+- For Back/Forward, make both the URL **and the displayed list/count/filter controls** correspond to the restored state. A full normal navigation on popstate is an acceptable **documented fallback** if a small adapter cannot guarantee correctness; record that fallback in the README or ADR instead of claiming SPA-like behavior. Do not depend on stale DOM snapshots.
 - Normal links and manual URL entry always work. Test copied URLs, reload, Back/Forward, rapid filter edits and cursor/next-page navigation.
 - Avoid exposing transient Datastar `datastar=<JSON>` signal payloads in canonical URLs. Keep the data submitted to actions distinct from the canonical shareable query parameters. Do not leak private/local signals to addresses or logs.
 
-**Review gate:** validate whether the no-Pro adapter adds more complexity than the framework saves. Count its LOC explicitly; do not hide it in generic browser code to make the Datastar comparison artificially favorable.
+**Review gate:** validate whether the no-Pro adapter adds unnecessary complexity. Count its LOC explicitly and avoid hiding routing behavior in a generic browser controller.
 
 ### 5.3 Filters and multi-target updates
 
@@ -215,7 +213,7 @@ The **same canonical URLs** must return complete, SEO-relevant HTML on direct na
 
 ### 5.6 Client reaction versus server reaction
 
-Include a small demonstration of **genuinely local signal reactivity**, e.g. an immediately updating form field counter or locally toggled filter-details panel, to show Datastar's distinctive capability **without** violating the shared SPEC or adding an unfair user-facing feature. Keep it in the comparison notes as Datastar-specific behavior, and measure its size separately. Do not turn the Activity Board into a client-side activity store.
+Include a small demonstration of **genuinely local signal reactivity**, e.g. an immediately updating form field counter or locally toggled filter-details panel, to demonstrate Datastar's local reactivity **without** duplicating server state. Keep it small, optional and documented. Do not turn the Activity Board into a client-side activity store.
 
 ## 6. Streaming, request cancellation and lifecycle
 
@@ -241,7 +239,7 @@ Datastar's action requests can receive **`text/event-stream`**; the Go SDK produ
 - Terminal/error/cancellation progress behavior and `r.Context()` shutdown.
 - No bundled Node.js runtime required for production server.
 
-### Browser tests (same baseline as HTMX)
+### Browser tests
 
 - Playwright with JS enabled/disabled, desktop/mobile, keyboard-only interactions, Back/Forward, reload and copied URLs.
 - Screenshots in light/dark, shared tokens, accessible dropdown/modal/tooltip behavior after patches; `prefers-reduced-motion`.
@@ -266,16 +264,16 @@ Datastar's action requests can receive **`text/event-stream`**; the Go SDK produ
 - Go executable serves or embeds all built assets and runs without Node server.
 - Pin Datastar bundle, shadcn-templ tools/scripts, templ and Tailwind build tool; commit necessary source/manifest and reproducible lock metadata.
 - Document `dev`, `build`, `test`, `test-e2e` and production quickstart. No checked-in secrets.
-- Treat external dependencies and dev-only browser automation honestly in `COMPARISON.md`.
+- Document external dependencies and dev-only browser automation accurately in the README.
 
-## 8. Milestones and issue mapping (same 4+15 breakdown)
+## 8. Milestones and issue mapping
 
-**Do not create issues until the plan PR has been reviewed and merged.** Afterward, create four parent issues and 15 individually scoped task issues, each with a focused PR and acceptance IDs.
+The milestones retain their original identifiers for tracking. Create or refine task issues only as needed, using focused PRs linked to relevant acceptance IDs.
 
 ### M1 — Baseline & design system (4 tasks)
 
 - **M1-T1: Bootstrap Go + templ + pinned build** — SSR server, local static assets, `/healthz`, build/test commands.
-- **M1-T2: shadcn-templ compatibility and shared design tokens** — evaluate beta with Datastar; match HTMX preset and tokens; document CSP gate.
+- **M1-T2: shadcn-templ compatibility and design tokens** — validate preset, tokens, Datastar integration and CSP gate.
 - **M1-T3: SSR Activity Board** — in-memory service, SEO, native filters/create, stable detail URLs, injectable clock.
 - **M1-T4: Accessible UI gallery** — dialog/dropdown/tooltip, theme, keyboard/focus, reduced motion.
 
@@ -299,11 +297,11 @@ Datastar's action requests can receive **`text/event-stream`**; the Go SDK produ
 
 **Exit:** TIME-01/02, UI-01/02, THEME-01, MOTION-01.
 
-### M4 — Finite SSE, quality and comparison (3 tasks)
+### M4 — Finite SSE, quality and documentation (3 tasks)
 
 - **M4-T1: SSE task progress, browser abort and restart** — Datastar action streaming; terminal/error/disconnect; actual AbortController and handler shutdown test.
 - **M4-T2: E2E + CI + production verification** — Go/Playwright tests, reproducible bundle, strict nonce-CSP tests and all mandatory browser regressions.
-- **M4-T3: README and COMPARISON measurements** — documented template use, output sizes, dependency/LOC and network measurements, explicit Datastar Free vs Pro trade-offs.
+- **M4-T3: README and maintenance documentation** — template use, asset and dependency footprint, necessary browser JS, and Datastar Free vs Pro trade-offs.
 
 **Exit:** SSE-01, TEST-01 and full `SPEC.md` acceptance matrix.
 
@@ -316,25 +314,20 @@ Datastar's action requests can receive **`text/event-stream`**; the Go SDK produ
 5. Undergoes **normal automatic Codex PR review** (if enabled). Do **not** issue an additional manual initial `@codex review`. A targeted follow-up review after fixes is allowed.
 6. Keeps scope focused; does not weaken `SPEC.md` to make a task pass.
 
-## 9. Fair comparison with HTMX starter
+## 9. Starter scope and maintenance budget
 
-Both repos must run the same Activity Board functionality, fixtures, initial document content, UI preset/tokens, screen sizes, UX behaviors, error cases and acceptance tests. Differences that arise from Datastar architecture **must be recorded rather than hidden**.
+Favor reusable, understandable defaults over application-specific client infrastructure.
 
-`COMPARISON.md` must capture actual measured results with reproducible scripts:
-- minified/compressed production JS and CSS transfer size **including UI-kit scripts and all navigation/controller code**;
-- runtime and build-time dependency counts, Go SDK cost, free/core vs Pro restrictions;
-- non-generated Go/templ lines separately from transport adapter, Datastar expressions and focused browser JS;
-- requests/response bytes and timing for filters, creation, load-more and progress stream;
-- history/URL semantics (does Back/Forward refetch or use native full navigation?), SEO/no-JS behavior;
-- partial morph lifecycle and retained-node behavior;
-- CSP differences, initial nonce cost, possible signal data exposure;
-- accessible UI, testability, agent-generated code maintenance, technical complexity.
-
-**Don't add features to one repo solely to win metrics.** A small local reactive demo may be present to illustrate Datastar's strengths but should be measured separately and never replace the same acceptance scenarios.
+- Track production JS/CSS footprint, generated-versus-maintained code and dependencies when relevant to a design decision.
+- Let Go own domain state and templ render documents and fragments; Datastar handles declarative actions, signals and server patches.
+- Document optional browser-only components individually. They must survive morphing without global reinitialization or duplicate listeners.
+- Prefer native navigation and forms when client history or coordination would otherwise require a client router.
+- Do not extend a central `app.js` with unrelated features. Custom JS needs an explicit, narrow responsibility.
+- Focus tests on SSR/no-JS, Datastar enhancement, accessibility, cancellation and lifecycle safety.
 
 ## 10. Architecture review request and risk register
 
-This is a **plan-only PR**. Reviewers should challenge the following before any issue creation:
+Reviewers should challenge these risks before adding browser-side infrastructure:
 
 | Risk / question | Mitigation to evaluate |
 | --- | --- |
@@ -354,8 +347,8 @@ This is a **plan-only PR**. Reviewers should challenge the following before any 
 1. Does the plan meet every `SPEC.md` acceptance test **without Datastar Pro**, especially shareable filter URLs and Back/Forward?
 2. Are Datastar signals appropriately scoped, validated and not used to clone the server domain model?
 3. Are multi-target patching, request cancellation, form encoding, SSE and CSP accurately described for the pinned core/Go SDK?
-4. Are the four Codex findings from the HTMX plan proactively covered (stale request races, filtered create, retained element morph, real browser abort)?
+4. Are stale request races, filtered create, retained element morph and real browser abort covered?
 5. What is unnecessarily complex? Could a simpler native navigation fallback or smaller number of Datastar abstractions produce a better starter?
 6. Which blockers require a plan revision **before** creating issues?
 
-Review → revise `PLAN.md` as needed → merge → create four parent issues and 15 task issues → implement via small, automatically reviewed PRs.
+Review the design against `SPEC.md`, revise the plan when needed, and implement remaining work through focused PRs.
