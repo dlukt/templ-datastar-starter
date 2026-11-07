@@ -27,6 +27,7 @@ templ Base(title string, description string, canonical string, theme string) {
 			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/datastar.js"></script>
 			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/query.js"></script>
 			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/navigate.js"></script>
+			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/persist.js"></script>
 			@components.Scripts()
 			<script defer nonce={ templ.GetNonce(ctx) } src="/assets/js/app.js"></script>
 		</body>
