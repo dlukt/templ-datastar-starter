@@ -252,3 +252,74 @@ The real Chromium regression exercises initial matches, live breakpoint and
 preference changes, listener cleanup after owner removal, and strict CSP
 nonce compatibility.
 
+
+
+## `data-dsx-intersect` — reactive viewport visibility
+
+Source: `assets/js/extensions/intersect.js`. Datastar Core v1.0.4 **already
+provides** `data-on-intersect`, with `__once` and percentage thresholds,
+for running actions such as lazy loading or an SSE pagination request.
+This optional extension does **not** duplicate the action runner or introduce
+another fetch implementation. It adds the missing complementary capability:
+a predeclared **boolean Datastar signal that follows an element's visibility**.
+
+```html
+<div data-signals="{heroVisible: false, chartEverSeen: false}">
+  <figure data-dsx-intersect="heroVisible">
+    <output data-text="$heroVisible ? 'Visible' : 'Offscreen'"></output>
+  </figure>
+  <figure data-dsx-intersect__once="chartEverSeen">
+    <img alt="Statistics" data-attr:src="$chartEverSeen ? '/assets/stats.png' : null">
+  </figure>
+</div>
+```
+
+Use one safe, already-declared boolean signal path as the attribute value.
+Dot-separated names such as `ui.inViewport` are supported, excluding
+prototype-related names. One owner per signal; do **not** also control it
+through `data-dsx-query` or `data-dsx-persist`.
+
+The plugin uses one native `IntersectionObserver` per opt-in element and
+reacts to true **and** false transitions. No polling, network requests,
+global app controller, bundler, Node or change to `app.js` is necessary.
+
+Optional attribute modifiers:
+
+- **`__once`**: a one-shot *latch*: set the signal to true on first entry,
+  then disconnect; do not clear true on exit, cleanup or reattachment.
+  Useful for deferring a resource until it is first near/inside the viewport
+- **`__half` / `__full`**: require at least 50% / 100% visibility
+- **`__threshold.25`**: custom visibility threshold, 0–100 percent
+  (exclusive with `__half` and `__full`)
+- **`__margin.200`**: extend the root rectangle by 200 pixels on every
+  side before reporting intersection; nonnegative integer 0–2000 pixels.
+  Useful for prefetching content *before* it comes into view
+
+For example, a preload hint using both modifiers:
+
+```html
+<section data-signals="{preload: false}">
+  <div data-dsx-intersect__once__margin.200="preload">
+    <img alt="Preview" data-attr:src="$preload ? '/assets/preview.avif' : null">
+  </div>
+</section>
+```
+
+With no `__once`, leaving the observed area resets the signal to false.
+Cleanup from Datastar morph/removal disconnects the observer and resets a
+live true signal to false. An already-latched `__once` signal remains true.
+Stale callbacks after cleanup are ignored. If `IntersectionObserver` is
+unavailable, the declared SSR default remains unchanged.
+
+For **infinite scrolling or server-driven lazy loading**, use the **built-in**
+`data-on-intersect__once` to trigger Datastar's own `@get` action on the
+visible sentinel, then have the server emit the next sentinel with the next
+page. Datastar owns SSE parsing and request cancellation; this extension
+does not issue requests or automatically retry them. Coordinate pagination
+cursors, request idempotence, loading and error states in the application
+rather than inventing a second client-side request framework.
+
+The Chromium regression exercises offscreen state, `__margin` preloading,
+entry, exit, `__once` latching, cleanup, and strict nonce CSP compatibility.
+`data-dsx-intersect` is inert unless opted into by markup and can be
+removed from the base layout entirely.
