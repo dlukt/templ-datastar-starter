@@ -57,8 +57,13 @@ attribute({
 
     const status = form.querySelector("[data-dsx-navigation-status]");
     let active;
+    let activeTask;
     let generation = 0;
     let attached = true;
+    // Datastar applies SSE DOM patches before a request finishes. Keep this
+    // state across cancellations; the next request inherits any dirty DOM.
+    let uncommittedPatch = false;
+    let nativeBypass = false;
 
     const onPopstate = () => {
       // A full document restores the URL, controls and server-rendered data
@@ -68,12 +73,31 @@ attribute({
     };
 
     const onSubmit = (event) => {
-      if (event.defaultPrevented || !attached) return;
-      // Respect native per-button form overrides rather than silently losing
-      // named submitter/formaction semantics in the Datastar form request.
+      if (nativeBypass || event.defaultPrevented || !attached) return;
+      // Named submitters and form overrides belong to the browser. The pinned
+      // Datastar form action adds a temporary submit-preventing listener while
+      // fetching. Wait for that listener's cleanup before resubmitting natively.
       const submitter = event.submitter;
       if (submitter && ["formaction", "formmethod", "formenctype", "formtarget", "formnovalidate", "name"]
-        .some((name) => submitter.hasAttribute(name))) return;
+        .some((name) => submitter.hasAttribute(name))) {
+        if (!active) return;
+        event.preventDefault();
+        const previousTask = activeTask;
+        active.abort();
+        ++generation;
+        active = undefined;
+        void (async () => {
+          await previousTask;
+          if (!attached || !form.isConnected) return;
+          nativeBypass = true;
+          try {
+            form.requestSubmit(submitter);
+          } finally {
+            nativeBypass = false;
+          }
+        })();
+        return;
+      }
       if (!form.checkValidity()) {
         form.reportValidity();
         return;
@@ -102,7 +126,10 @@ attribute({
       const onFetch = (event) => {
         const detail = event.detail;
         if (detail?.el !== requestElement) return;
-        if (detail.type === "datastar-patch-elements") patched = true;
+        if (detail.type === "datastar-patch-elements") {
+          patched = true;
+          uncommittedPatch = true;
+        }
         if (detail.type === "error" || detail.type === "retries-failed") failed = true;
         if (detail.type === "datastar-patch-signals") {
           try {
@@ -144,13 +171,15 @@ attribute({
             window.history.pushState(window.history.state, "", canonical);
           }
           syncRouteTargets(canonical);
+          // At this point all fragments and their canonical URL are committed.
+          uncommittedPatch = false;
           if (status) status.textContent = "";
         } catch (cause) {
           if (!attached || controller.signal.aborted || id !== generation) return;
-          if (patched) {
-            // Datastar morphs patches as they arrive; a stream can reject
-            // *after* replacing part of the UI. Reload the last committed
-            // URL to restore all server-owned fragments and form actions.
+          if (uncommittedPatch) {
+            // A rejected/failed request may have zero patches itself, but an
+            // aborted predecessor could already have patched server-owned DOM.
+            // Restore the last committed URL's full SSR document in either case.
             // Superseded/aborted requests must never reload the newer view.
             window.location.reload();
             return;
@@ -163,7 +192,7 @@ attribute({
           if (active === controller) active = undefined;
         }
       };
-      void run();
+      activeTask = run();
     };
 
     form.addEventListener("submit", onSubmit);
