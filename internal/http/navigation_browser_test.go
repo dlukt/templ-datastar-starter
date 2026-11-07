@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -231,12 +232,12 @@ document.addEventListener("securitypolicyviolation", (e) =>
 		form.querySelector('[name=q]').value = 'partial';
 		form.requestSubmit();
 	})()`)
-	wait(fmt.Sprintf(`performance.timeOrigin !== %.0f &&
+	wait(fmt.Sprintf(`performance.timeOrigin !== %s &&
 		location.pathname + location.search === "/activities?q=ship" &&
 		document.querySelector("#activity-count")?.textContent === "1 activity" &&
 		document.querySelector("#activity-results")?.textContent.includes("Ship the board") &&
 		document.querySelector("#create-activity")?.getAttribute("action") === "/activities?q=ship" &&
-		sessionStorage.getItem("dsxSawPartialPatch") === "yes"`, beforeReload))
+		sessionStorage.getItem("dsxSawPartialPatch") === "yes"`, strconv.FormatFloat(beforeReload, 'g', -1, 64)))
 	if got := partialRequests.Load(); got != 1 {
 		t.Fatalf("partial SSE request count = %d, want exactly one (no retries)", got)
 	}
