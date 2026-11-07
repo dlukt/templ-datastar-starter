@@ -3,6 +3,7 @@ package http
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -159,11 +160,22 @@ func TestDatastarRequestContracts(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("enhanced GET status = %d", rec.Code)
 		}
-		if !strings.Contains(body, `"navigationURL":"/activities?category=task&q=toolchain"`) {
-			t.Fatalf("SSE lost the normalized, transient-free URL: %s", body)
+		// The SDK's JSON encoder may escape '&' as \\u0026. Decode the
+		// SSE signal JSON instead of matching its wire representation.
+		var signals struct {
+			NavigationURL string `json:"navigationURL"`
 		}
-		if strings.Contains(body, `"navigationURL":"/activities?created`) {
-			t.Fatal("SSE exposed the transient created parameter in canonical navigation")
+		const prefix = "data: signals "
+		index := strings.Index(body, prefix)
+		if index == -1 {
+			t.Fatalf("SSE contains no signal payload: %s", body)
+		}
+		payload := strings.SplitN(body[index+len(prefix):], "\n", 2)[0]
+		if err := json.Unmarshal([]byte(payload), &signals); err != nil {
+			t.Fatalf("decode SSE signal JSON: %v\n%s", err, body)
+		}
+		if signals.NavigationURL != "/activities?category=task&q=toolchain" {
+			t.Fatalf("SSE canonical = %q, want normalized URL without transient parameters", signals.NavigationURL)
 		}
 	})
 
