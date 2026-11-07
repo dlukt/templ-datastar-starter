@@ -75,7 +75,11 @@ existing Datastar `get` action using form encoding and a per-request
 `AbortController`, so requests to different URLs cancel one another within
 this form. Only the latest successful request can push a URL, and the URL is
 committed **after** both the HTML patch and canonical path arrive. An
-incomplete patch stream triggers a reload of the last committed URL.
+incomplete or interrupted stream **after any DOM patch** triggers a reload
+of the last committed URL, including when the Datastar request rejects.
+Finite navigation disables transport retries with `retryMaxCount: 0` (the
+pinned Datastar Core transport otherwise retries network exceptions even
+with `retry: "never"`).
 
 URLs are restricted to a **same-origin absolute path on the form's route**.
 The client does not accept an arbitrary host, fragment, or the internal
