@@ -46,8 +46,8 @@ func TestActivitiesDocument(t *testing.T) {
 			t.Errorf("list HTML missing %q", want)
 		}
 	}
-	if strings.Count(body, "<script") != 6 || !strings.Contains(body, `src="/assets/js/shadcn-templ-`) || !strings.Contains(body, `src="/assets/js/datastar.js"`) || strings.Contains(body, "<script>") {
-		t.Fatalf("script tags = %d, want Datastar, three extensions, app and UI behavior bundles", strings.Count(body, "<script"))
+	if strings.Count(body, "<script") != 7 || !strings.Contains(body, `src="/assets/js/shadcn-templ-`) || !strings.Contains(body, `src="/assets/js/datastar.js"`) || strings.Contains(body, "<script>") {
+		t.Fatalf("script tags = %d, want Datastar, four extensions, app and UI behavior bundles", strings.Count(body, "<script"))
 	}
 	for _, banned := range []string{"data-query-string", "data-replace-url", "jsdelivr", "unpkg.com", "<script>alert", "unsafe-eval"} {
 		if strings.Contains(strings.ToLower(body), banned) {
