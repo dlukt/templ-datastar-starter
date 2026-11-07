@@ -1,0 +1,141 @@
+// Optional, reusable GET-form enhancement for server-rendered Datastar views.
+// Native GET forms remain the fallback. Datastar owns SSE parsing and DOM morphing.
+import { actions, attribute } from "../datastar.js";
+
+const signalName = /^[A-Za-z][A-Za-z0-9_]*$/;
+const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
+function canonicalPath(value, form) {
+  if (typeof value !== "string" || !value.startsWith("/") ||
+      value.startsWith("//") || value.includes("\\") || value.includes("#")) {
+    throw new Error("dsx-navigate expects a same-origin absolute path");
+  }
+  const url = new URL(value, window.location.origin);
+  const action = new URL(form.action, window.location.href);
+  if (url.origin !== window.location.origin || url.pathname !== action.pathname ||
+      url.searchParams.has("datastar")) {
+    throw new Error("dsx-navigate canonical URL is outside the form route");
+  }
+  return url.pathname + url.search;
+}
+
+attribute({
+  name: "dsx-navigate",
+  requirement: { key: "denied", value: "must" },
+  apply({ el: form, value: canonicalSignal, error }) {
+    if (!(form instanceof HTMLFormElement) || form.method.toUpperCase() !== "GET" ||
+        !signalName.test(canonicalSignal) || canonicalSignal === "datastar") {
+      throw new Error("dsx-navigate requires a GET form and a flat canonical signal name");
+    }
+
+    const status = form.querySelector("[data-dsx-navigation-status]");
+    let active;
+    let generation = 0;
+    let attached = true;
+
+    const onPopstate = () => {
+      // A full document restores the URL, controls and server-rendered data
+      // together. Never display DOM snapshots from a different filter.
+      active?.abort();
+      window.location.reload();
+    };
+
+    const onSubmit = (event) => {
+      if (event.defaultPrevented || !attached) return;
+      // Respect native per-button form overrides rather than silently losing
+      // named submitter/formaction semantics in the Datastar form request.
+      const submitter = event.submitter;
+      if (submitter && ["formaction", "formmethod", "formenctype", "formtarget", "formnovalidate", "name"]
+        .some((name) => submitter.hasAttribute(name))) return;
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+
+      const target = new URL(form.action, window.location.href);
+      if (target.origin !== window.location.origin) return;
+      // Native GET submission replaces the action's query with form fields.
+      target.search = "";
+
+      event.preventDefault();
+      active?.abort();
+      const controller = new AbortController();
+      active = controller;
+      const id = ++generation;
+
+      // A unique request element lets us distinguish events from concurrent
+      // requests even when they share the same form and patch targets.
+      const requestElement = document.createElement("span");
+      requestElement.hidden = true;
+      form.append(requestElement);
+      let patched = false;
+      let canonical;
+      let failed = false;
+
+      const onFetch = (event) => {
+        const detail = event.detail;
+        if (detail?.el !== requestElement) return;
+        if (detail.type === "datastar-patch-elements") patched = true;
+        if (detail.type === "error" || detail.type === "retries-failed") failed = true;
+        if (detail.type === "datastar-patch-signals") {
+          try {
+            const payload = JSON.parse(detail.argsRaw.signals);
+            if (payload && own(payload, canonicalSignal)) {
+              canonical = canonicalPath(payload[canonicalSignal], form);
+            }
+          } catch {
+            failed = true;
+          }
+        }
+      };
+
+      document.addEventListener("datastar-fetch", onFetch);
+      if (status) status.textContent = "Loading activities…";
+
+      const run = async () => {
+        try {
+          await actions.get(
+            { el: requestElement, evt: event, error, cleanups: new Map() },
+            target.pathname,
+            {
+              contentType: "form",
+              requestCancellation: controller,
+              retry: "never",
+              openWhenHidden: true,
+            },
+          );
+
+          if (!attached || controller.signal.aborted || id !== generation) return;
+          if (failed || !patched || !canonical) {
+            throw new Error("Missing a successful patch and canonical URL");
+          }
+          const previous = window.location.pathname + window.location.search;
+          if (canonical !== previous) {
+            window.history.pushState(window.history.state, "", canonical);
+          }
+          if (status) status.textContent = "";
+        } catch (cause) {
+          if (attached && !controller.signal.aborted && id === generation) {
+            if (status) status.textContent = "Could not update results. Try again or reload.";
+            console.error("dsx-navigate:", cause);
+          }
+        } finally {
+          document.removeEventListener("datastar-fetch", onFetch);
+          requestElement.remove();
+          if (active === controller) active = undefined;
+        }
+      };
+      void run();
+    };
+
+    form.addEventListener("submit", onSubmit);
+    window.addEventListener("popstate", onPopstate);
+    return () => {
+      attached = false;
+      ++generation;
+      active?.abort();
+      form.removeEventListener("submit", onSubmit);
+      window.removeEventListener("popstate", onPopstate);
+    };
+  },
+});
