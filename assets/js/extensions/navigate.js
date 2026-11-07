@@ -36,7 +36,11 @@ function syncRouteTargets(path) {
   }
   // A JS-rendering crawler should not see a canonical link for stale filters.
   const canonical = document.querySelector('link[rel="canonical"]');
-  if (canonical) canonical.setAttribute("href", url.href);
+  if (canonical) {
+    // Respect the public BASE_URL (which may differ from the request host).
+    const publicOrigin = new URL(canonical.href).origin;
+    canonical.setAttribute("href", new URL(path, publicOrigin).href);
+  }
 }
 
 attribute({
@@ -127,6 +131,9 @@ attribute({
 
           if (!attached || controller.signal.aborted || id !== generation) return;
           if (failed || !patched || !canonical) {
+            // Some fragments may have arrived before a truncated SSE stream.
+            // Reload the last committed URL instead of retaining mismatched UI.
+            if (patched) window.location.reload();
             throw new Error("Missing a successful patch and canonical URL");
           }
           const previous = window.location.pathname + window.location.search;
