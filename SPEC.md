@@ -1,18 +1,13 @@
-# Go + templ Starter — Shared Reference Specification
+# Go + templ + Datastar Starter — Specification
 
 Status: Draft v1
-Applies to:
-- `dlukt/templ-htmx-starter`
-- `dlukt/templ-datastar-starter`
+Applies to: `dlukt/templ-datastar-starter`
 
 ## 1. Purpose
 
-Build two **usable GitHub template repositories**, not two proof-of-concept snippets. They must deliver the same functional, accessible and visually consistent server-rendered application while differing primarily in how the browser requests, receives, and applies HTML updates:
+Build a **usable GitHub template repository**, not a proof-of-concept. It should be a lean foundation for SEO-sensitive, server-rendered Go applications enhanced with Datastar.
 
-- `templ-htmx-starter`: HTMX
-- `templ-datastar-starter`: Datastar
-
-Both must be suitable as foundations for SEO-sensitive websites with interactive application features. The comparison should reveal real maintenance and developer-experience trade-offs, not differences caused by unrelated architecture or visual design.
+The Activity Board is a reference application demonstrating reusable patterns, not a product architecture or justification for generic browser-side infrastructure. Prefer maintainable defaults to demo-specific complexity.
 
 ## 2. Non-negotiable architecture
 
@@ -20,15 +15,15 @@ Both must be suitable as foundations for SEO-sensitive websites with interactive
 - **Rendering:** Initial page is complete semantic HTML rendered by Go; subsequent HTML fragments are rendered from the **same** reusable templ components and view models.
 - **UI:** One shadcn-style design system, implemented with a compatible templ UI library where practical. Select and document the library and version before implementation. Do not silently mix incompatible component libraries.
 - **Styling:** Tailwind CSS plus a shared set of semantic CSS custom-property tokens (see §4).
-- **Browser behavior:** Framework-specific HTMX or Datastar transport; framework-neutral Web Components or focused vanilla-JS controllers for behavior that must persist or evolve without a server request (e.g. relative time).
+- **Browser behavior:** Datastar for declarative events, signals, requests and HTML patches; optional focused Web Components for behavior that must advance without a server request (e.g. relative time). Do not build an application-wide JS controller.
 - **No production Node.js server.** Node/Bun may be used for build-time tooling if the chosen UI stack needs it. Generated CSS and JS must be served as static assets by Go.
 - **No React/Vue/Svelte SPA, no second rendering engine, no client-side copy of business rules.**
 - **No database, authentication or external services required to run the demo.** Use deterministic in-memory fixtures and clearly isolated adapters to keep the starter lightweight.
 - Prefer native HTML behavior first, then progressive enhancement. Preserve usable baseline navigation and forms with JavaScript disabled.
 
-## 3. Shared reference application: Activity Board
+## 3. Reference application: Activity Board
 
-Both repositories implement an **identical** responsive Activity Board demo: header, navigation, theme switcher, search/filter controls, activity list, entry creation, status region, and an interactive component gallery.
+The starter includes a responsive Activity Board demo: header, navigation, theme switcher, search/filter controls, activity list, entry creation, status region, and an interactive component gallery.
 
 ### A. SSR, navigation, and SEO
 
@@ -49,7 +44,7 @@ Both repositories implement an **identical** responsive Activity Board demo: hea
 
 ### C. Reactive client-only behavior: relative timestamps
 
-This is a **hard acceptance test**, inspired by the HTMX time-ago issue:
+This is a **hard acceptance test** for client-only time updates:
 
 1. A button creates a new activity with a server-provided **absolute UTC timestamp** (ISO 8601 in a `<time datetime="...">` or equivalent semantic element).
 2. The UI displays a localized relative representation such as “now”, “1 minute ago”, “2 minutes ago”.
@@ -60,7 +55,7 @@ This is a **hard acceptance test**, inspired by the HTMX time-ago issue:
 
 ### D. Component interactions and animations
 
-The same component gallery and styling must demonstrate:
+The component gallery and styling must demonstrate:
 
 1. Accessible dropdown menu (keyboard navigation, focus management, Escape-to-close).
 2. Accessible modal dialog (focus trap/return, Escape, overlay behavior).
@@ -74,14 +69,14 @@ Use native browser APIs, selected UI-kit behavior and framework-neutral controll
 ### E. Streaming / server-originated updates
 
 1. Provide a demo action simulating a task with at least three progress states and completion.
-2. Show incremental updates in the browser, using SSE or the transport natively recommended by each framework; keep the server interface testable.
+2. Show incremental updates through Datastar-compatible SSE; keep the server interface testable.
 3. Clearly distinguish a finite streaming response from an ongoing subscription, if both are demonstrated.
 4. Handle disconnect, cancellation and terminal/error states; do not leak handlers or keep a connection alive unnecessarily.
-5. Keep the functionality equivalent, even if the wire protocol differs between frameworks.
+5. Keep streaming state and cleanup observable and testable.
 
-## 4. Shared design system
+## 4. Design system
 
-The two demos must look deliberately indistinguishable at the same viewport/theme. Avoid separate copies of hand-tuned styling that drift over time.
+Use one coherent design system across pages and components. Avoid scattered, hand-tuned styling that drifts over time.
 
 - Semantic CSS tokens: `--background`, `--foreground`, `--card`, `--card-foreground`, `--popover`, `--popover-foreground`, `--primary`, `--primary-foreground`, `--secondary`, `--muted`, `--muted-foreground`, `--accent`, `--destructive`, `--border`, `--input`, `--ring`, `--radius` (and needed semantic variants).
 - Motion tokens: shared duration and easing variables (e.g. `--motion-fast`, `--motion-normal`, `--motion-ease`) with reduced-motion handling.
@@ -90,18 +85,18 @@ The two demos must look deliberately indistinguishable at the same viewport/them
 - Do **not** hardcode colors or animation timings inside JS component logic.
 - Maintain a small visual reference page/screenshot baseline for desktop and mobile, in light and dark mode.
 
-Recommended source-of-truth: a versioned `assets/css/tokens.css` file kept **byte-identical** between the two repositories initially. Later extraction to a shared package is optional and should not be required for users of either starter.
+Source of truth: the versioned `assets/css/tokens.css` file in this repository.
 
 ## 5. HTTP contracts and project structure
 
-Use routes and names consistent with Go idioms. Suggested paths (transport-specific endpoints may differ):
+Use routes and names consistent with Go idioms. Suggested paths:
 
 - `GET /` — home and component gallery
 - `GET /activities` — SSR list, filters
 - `GET /activities/{id}` — SSR detail
 - `POST /activities` — form-backed creation with normal HTTP fallback
 - `GET /_fragments/activities` — optional fragment endpoint (or content negotiation on the canonical URL)
-- `GET /demo/progress` — finite progress stream (or framework-conventional equivalent)
+- `GET /demo/progress` — finite Datastar-compatible progress stream
 - `GET /healthz` — simple health endpoint
 
 Suggested layout:
@@ -115,8 +110,8 @@ internal/views/components/    # shared templ components
 internal/views/fragments/     # templ fragment composition
 assets/css/tokens.css
 assets/css/app.css
-assets/js/components/         # framework-neutral browser behaviors
-assets/js/                   # HTMX OR Datastar integration
+assets/js/components/         # optional standalone browser behavior
+assets/js/datastar.js          # pinned Datastar core bundle
 web/                          # optional public/static output
 ```
 
@@ -136,7 +131,7 @@ Handlers should obtain data from services, build view models, and render; avoid 
 
 ## 7. Required acceptance checks
 
-The two repos must satisfy the **same** checks:
+The starter must satisfy the following checks:
 
 | ID | Check | Pass condition |
 | --- | --- | --- |
@@ -156,36 +151,29 @@ The two repos must satisfy the **same** checks:
 | BUILD-01 | Production run | Go serves built static assets; no Node server |
 | TEST-01 | Automated checks | Go tests + browser smoke tests pass |
 
-## 8. Fair comparison: record the trade-offs
+## 8. Starter maintainability and browser-code budget
 
-Every repository includes a `COMPARISON.md` recording the **same** measures after implementation:
-
-- Production JS/CSS transfer size (minified + compressed, state measurement method).
-- Number of direct browser dependencies and build-time tooling dependencies.
-- Line counts for transport-specific integration, Web Component/controller code, handlers, and templ components (separately; don't conflate generated code).
-- Network round trips for search/filter, create, load more and progress demo.
-- Browser lifecycle issues observed after swap/morph and how they were resolved.
-- Progressive-enhancement limitations, SEO/URL behavior, streaming complexity, accessibility issues.
-- Short qualitative notes: API clarity, ease of testing, ease of using code-generation tools.
-
-Do not optimize the implementation to win a metric at the cost of functionality or maintainability. Avoid premature performance claims; benchmark under equivalent conditions.
+- Prefer native HTML and Datastar declarations before writing application-specific JavaScript.
+- Keep browser-only logic optional, focused and encapsulated (for example a relative-time Web Component), not in a growing global `app.js`.
+- Do not introduce a client router, second rendering engine or client-side copy of the Go domain model.
+- Document custom JS, its purpose and why native HTML or Datastar is insufficient.
+- Monitor production asset sizes and dependency footprint as useful maintenance signals.
 
 ## 9. Delivery and definition of done
 
-Each starter must contain:
+This starter must contain:
 
 - `README.md` with screenshots, quickstart, architecture diagram, production build/run instructions and example of creating a new repo from the GitHub template.
-- `SPEC.md` (this contract, identical across both repos).
-- `COMPARISON.md` with framework-specific findings and actual measurements.
+- `SPEC.md` (this standalone contract).
 - A small set of clear make/task targets (`dev`, `build`, `test`, `test-e2e`) or equivalent documented commands.
 - Working Activity Board with the acceptance cases above.
 - No secrets or environment-specific values committed.
 
 **Milestones:**
 
-1. **Baseline:** Go server + templ SSR + shared tokens + component gallery + no-JS behavior.
+1. **Baseline:** Go server + templ SSR + design tokens + component gallery + no-JS behavior.
 2. **Partials:** filter, count, create, errors, load more, URL/history behavior.
 3. **Client lifecycle:** relative-time Web Component, overlays, animation and swap/morph stability.
-4. **Streaming + tests:** progress demo, cancellation/error handling, test automation, comparative measurements.
+4. **Streaming + tests:** progress demo, cancellation/error handling and test automation.
 
-Framework-specific choices should be documented in each repo's README/COMPARISON, not by weakening the shared acceptance criteria.
+Datastar-specific decisions belong in the README or ADRs, without adding unnecessary application-wide browser abstractions or weakening acceptance criteria.
