@@ -160,9 +160,25 @@ document.addEventListener("securitypolicyviolation", event =>
 	// changes must not mutate the remaining consumer's Datastar signals.
 	run(`document.querySelector("#media-owner").remove()`)
 	wait(`document.querySelector("#media-owner") === null`)
+	// Independent one-shot observers prove each browser change event has
+	// actually fired before we assert that Datastar no longer reacts.
+	run(`(() => {
+		window.__dsxMediaObserved = new Set();
+		for (const [name, query] of [
+			["dark", "(prefers-color-scheme: dark)"],
+			["reduce", "(prefers-reduced-motion: reduce)"],
+			["compact", "(max-width: 800px)"],
+		]) {
+			matchMedia(query).addEventListener("change", () => {
+				window.__dsxMediaObserved.add(name);
+			}, {once: true});
+		}
+	})()`)
 	emulateWidth(1024)
 	emulatePreferences(true, true)
-	wait(`matchMedia("(prefers-color-scheme: dark)").matches &&
+	wait(`window.__dsxMediaObserved?.size === 3 &&
+		matchMedia("(prefers-color-scheme: dark)").matches &&
+		matchMedia("(prefers-reduced-motion: reduce)").matches &&
 		!matchMedia("(max-width: 800px)").matches`)
 	var result struct {
 		Display    string   `json:"display"`
