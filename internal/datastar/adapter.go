@@ -49,9 +49,11 @@ type Element struct {
 
 // ListSignals is the only signal object this server writes on a list response.
 // ActivityPending is cleared so a client indicator cannot outlive the response.
-// It is not the activity list and it is not read back as filter state.
+// NavigationURL is a canonical, server-authoritative URL for enhanced GET
+// navigation. It is a response value, never used as input for domain filtering.
 type ListSignals struct {
-	ActivityPending bool `json:"activityPending"`
+	ActivityPending bool   `json:"activityPending"`
+	NavigationURL   string `json:"navigationURL"`
 }
 
 // IsRequest reports whether the client asked for an enhanced response.
