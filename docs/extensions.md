@@ -61,10 +61,10 @@ Example markup:
 </div>
 
 <div
-  data-signals="{draftText: ''}"
-  data-dsx-persist="session:editor-v1:draftText"
+  data-signals="{activeTab: 'overview'}"
+  data-dsx-persist="session:tabs-v1:activeTab"
 >
-  <textarea data-bind:draft-text></textarea>
+  <button type="button" data-on:click="$activeTab = 'settings'">Settings</button>
 </div>
 ```
 
