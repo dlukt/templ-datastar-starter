@@ -158,12 +158,14 @@ attribute({
 
     form.addEventListener("submit", onSubmit);
     window.addEventListener("popstate", onPopstate);
+    form.dataset.dsxNavigateActive = "true";
     return () => {
       attached = false;
       ++generation;
       active?.abort();
       form.removeEventListener("submit", onSubmit);
       window.removeEventListener("popstate", onPopstate);
+      delete form.dataset.dsxNavigateActive;
     };
   },
 });
