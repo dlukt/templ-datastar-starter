@@ -1,6 +1,6 @@
 # templ + Datastar starter
 
-Go and templ baseline for a GitHub template. The server renders a complete home page, a component gallery, a no-JS theme switch, shared design tokens, an in-memory Activity Board, `/healthz`, and local CSS/JS from one Go binary. The pinned Datastar core bundle is served from this origin. Filter and create actions are not attached yet.
+Go and templ baseline for a GitHub template. The server renders a complete home page, a component gallery, a no-JS theme switch, shared design tokens, an in-memory Activity Board, `/healthz`, and local CSS/JS from one Go binary. The pinned Datastar core bundle is served from this origin. An optional URL-only signal extension demonstrates Datastar's public plugin API without introducing an application JavaScript controller. Filter and create actions are not attached yet.
 
 `SPEC.md` is the shared contract. `PLAN.md` is the implementation plan. Do not weaken either to make a task pass.
 
@@ -54,7 +54,7 @@ make build
 ADDR=:8080 BASE_URL=https://example.com ./bin/server
 ```
 
-The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
+The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, `assets/js/extensions/query.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
 
 ## Tool pinning
 
@@ -74,6 +74,19 @@ This server serves the shadcn-templ v2.0.0 behavior bundle and the Datastar v1.0
 `assets/css/tokens.css` is this starter's authoritative token file. Components and application styles should reuse those semantic tokens.
 
 Preset recorded in `components.json`: nova, base color neutral, lucide icons, system font stack. No remote font and no icon CDN.
+
+## Optional Datastar extensions
+
+`assets/js/extensions/query.js` registers the `data-dsx-query` attribute with the
+existing local Datastar core. It synchronizes **explicitly selected client-only
+scalar signals** with query parameters using `replaceState` and `popstate`.
+It has no Node/bundler dependency and does not modify `assets/js/app.js`.
+
+It must **not** be used to mirror server-owned Activity Board filters: browser
+history alone cannot refresh SSR results. The extension is opt-out by removing
+its module script tag, and inert without `data-dsx-query` markup.
+See [docs/extensions.md](docs/extensions.md) for examples, limitations and
+security considerations.
 
 ## Security notes for this milestone
 
