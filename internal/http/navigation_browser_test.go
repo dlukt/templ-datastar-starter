@@ -269,7 +269,13 @@ document.addEventListener("securitypolicyviolation", (e) =>
 	if got := transportDrops.Load(); got < 1 {
 		t.Fatal("dropped transport test request never reached the server")
 	}
-	wait(`window.__dsxTransportRetryEvents === 0`)
+	var retries int
+	if err := browser.evalInto(ctx, session, `window.__dsxTransportRetryEvents`, &retries); err != nil {
+		t.Fatal(err)
+	}
+	if retries != 0 {
+		t.Fatalf("Datastar retried failed GET %d times (HTTP attempts: %d)", retries, transportDrops.Load())
+	}
 	var afterDrop string
 	if err := browser.evalInto(ctx, session, `location.pathname + location.search + "|" +
 		document.querySelector("#activity-results")?.textContent`, &afterDrop); err != nil {
