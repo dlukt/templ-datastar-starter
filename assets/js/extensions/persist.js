@@ -29,13 +29,17 @@ function parseConfig(raw) {
   return { kind: parts[0], namespace: parts[1], names };
 }
 
+function isScalar(value) {
+  return typeof value === "string" || typeof value === "boolean" ||
+    (typeof value === "number" && Number.isFinite(value));
+}
+
 function readScalar(name) {
   const value = getPath(name);
-  if (typeof value === "string" || typeof value === "boolean" ||
-      (typeof value === "number" && Number.isFinite(value))) {
-    return value;
+  if (!isScalar(value)) {
+    throw new Error("dsx-persist requires a predeclared scalar signal: " + name);
   }
-  throw new Error("dsx-persist requires a predeclared scalar signal: " + name);
+  return value;
 }
 
 function restoredValue(raw, fallback) {
@@ -84,7 +88,12 @@ attribute({
 
     const stop = effect(() => {
       for (const name of names) {
-        const current = readScalar(name);
+        const current = getPath(name);
+        // Signal types can change during application interaction. Never
+        // persist unsupported values or disrupt Datastar's effect runner.
+        if (!isScalar(current) || typeof current !== typeof defaults.get(name)) {
+          continue;
+        }
         const key = keyFor(name);
         try {
           if (current === defaults.get(name)) {
