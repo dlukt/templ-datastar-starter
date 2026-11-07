@@ -16,7 +16,8 @@ Node.js is not used. There is no production Node server and no `package.json`.
 
 | Command | What it does |
 | --- | --- |
-| `make dev` | Generate templ, then `go run ./cmd/server` |
+| `make dev` | Generate templ, then `go run ./cmd/server` (no additional development tools) |
+| `make dev-watch` | Optional Air live Go-server restart with automatic templ regeneration |
 | `make build` | Generate templ and write `bin/server` |
 | `make test` | Generate templ, then `go test ./...` |
 | `make test-e2e` | Build `bin/server` and HTTP-smoke the binary |
@@ -31,6 +32,36 @@ Node.js is not used. There is no production Node server and no `package.json`.
 ```sh
 make dev
 ```
+
+### Optional hot restart during development (Air)
+
+Air is a **development-only** tool; it is not required by a freshly generated
+project, the Go tests, or the production binary. Install the pinned version
+once, then use the optional watcher:
+
+```sh
+go install github.com/air-verse/air@v1.67.4
+make dev-watch
+```
+
+Ensure `$(go env GOPATH)/bin` is on your `PATH` to run the installed `air`.
+The checked-in `.air.toml` rebuilds and restarts the Go server whenever
+non-test `.go` or `.templ` sources, embedded JavaScript/CSS or Go module
+metadata change. It runs `go tool templ generate` before each build and
+ignores generated `*_templ.go` files to prevent rebuild loops. Restart
+artifacts go into ignored `.air-tmp/`.
+
+The project serves **embedded** JS/CSS, so an Air restart is needed for
+changes to served assets. The Tailwind *source* CSS still requires
+`make css` (with the separately installed pinned standalone Tailwind CLI);
+that command updates `assets/css/ui.css`, which Air then rebuilds.
+
+**Browser reload:** Air's optional proxy currently injects a nonce-less
+inline script. That conflicts with this template's strict nonce-based CSP.
+We deliberately disable the proxy; Air hot-restarts the server, and you
+refresh the browser manually. Do not weaken the CSP with `unsafe-inline`
+for development convenience. The original `make dev` remains available
+without Air.
 
 Defaults:
 
