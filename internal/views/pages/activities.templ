@@ -18,9 +18,7 @@ templ Activities(v ListView) {
 				</select>
 				<button type="submit">Filter</button>
 				<p role="status" aria-live="polite" data-dsx-navigation-status></p>
-				if v.Query != "" || v.Category != "" {
-					<a href="/activities">Clear filter</a>
-				}
+				<a href="/activities" data-dsx-navigation-sync="hide-without-query" hidden?={ v.Query == "" && v.Category == "" }>Clear filter</a>
 			</fieldset>
 		</form>
 		if v.UnknownCat {
@@ -82,7 +80,7 @@ templ ActivityResults(items []ActivityCard) {
 }
 
 templ CreateActivityForm(form CreateForm) {
-	<form id="create-activity" method="post" action={ form.Action }>
+	<form id="create-activity" method="post" action={ form.Action } data-dsx-navigation-sync="action">
 		<fieldset>
 			<legend>New activity</legend>
 			if form.Invalid {
