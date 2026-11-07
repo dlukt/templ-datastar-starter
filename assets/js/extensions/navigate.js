@@ -128,15 +128,15 @@ attribute({
               contentType: "form",
               requestCancellation: controller,
               retry: "never",
+              // Datastar v1.0.4 retries transport exceptions even with retry:'never'.
+              // A finite GET must fail immediately instead of replaying partial patches.
+              retryMaxCount: 0,
               openWhenHidden: true,
             },
           );
 
           if (!attached || controller.signal.aborted || id !== generation) return;
           if (failed || !patched || !canonical) {
-            // Some fragments may have arrived before a truncated SSE stream.
-            // Reload the last committed URL instead of retaining mismatched UI.
-            if (patched) window.location.reload();
             throw new Error("Missing a successful patch and canonical URL");
           }
           const previous = window.location.pathname + window.location.search;
@@ -146,10 +146,17 @@ attribute({
           syncRouteTargets(canonical);
           if (status) status.textContent = "";
         } catch (cause) {
-          if (attached && !controller.signal.aborted && id === generation) {
-            if (status) status.textContent = "Could not update results. Try again or reload.";
-            console.error("dsx-navigate:", cause);
+          if (!attached || controller.signal.aborted || id !== generation) return;
+          if (patched) {
+            // Datastar morphs patches as they arrive; a stream can reject
+            // *after* replacing part of the UI. Reload the last committed
+            // URL to restore all server-owned fragments and form actions.
+            // Superseded/aborted requests must never reload the newer view.
+            window.location.reload();
+            return;
           }
+          if (status) status.textContent = "Could not update results. Try again or reload.";
+          console.error("dsx-navigate:", cause);
         } finally {
           document.removeEventListener("datastar-fetch", onFetch);
           requestElement.remove();
