@@ -82,7 +82,8 @@ The attribute value uses `local|session:namespace:signal[,signal]`.
 - Supported values: strings, booleans and finite numbers. On hydration,
   stored JSON is decoded only when its type matches the signal's declared
   default. Missing, malformed, wrong-type, or oversized entries (over
-  16 KiB each) are ignored; the declared default remains in effect.
+  16,384 UTF-16 code units per stored JSON entry) are ignored; the
+  declared default remains in effect.
 - Hydration takes place **before the reactive writer subscribes**, so a
   page refresh does not overwrite saved preferences with defaults. Returning
   a signal to its declared default removes its key, rather than writing a
@@ -91,7 +92,10 @@ The attribute value uses `local|session:namespace:signal[,signal]`.
   policy, quota limits). Storage errors are ignored without interrupting
   Datastar or preventing ordinary interaction.
 - When the owning DOM element is removed/morphed, Datastar disposes the
-  writer effect. Do not declare multiple owners for the same storage key.
+  writer effect. The plugin preserves the original default for each key
+  during reattachment within the same document, so remounting an owner
+  cannot mistake a previously restored value for a new default. Do not
+  declare multiple owners for the same storage key.
   Cross-tab synchronization and schema migrations are intentionally not
   implemented by this first module.
 
@@ -103,7 +107,8 @@ density, safe drafts with no private content). Do **not** persist Activity
 Board filters, SSR-authoritative signals, or the same signal also controlled
 by `data-dsx-query`: restoring a local value can conflict with the URL and
 server state. Persisting a text field requires an explicit privacy review
-even when it is a UI draft.
+even when it is a UI draft. Stored content is untrusted; never rely on it
+for security or authorization decisions.
 
 ## `data-dsx-navigate` — server-backed GET navigation
 
