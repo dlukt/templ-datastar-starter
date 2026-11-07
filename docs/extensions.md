@@ -82,9 +82,14 @@ replacement fails before receiving any patches of its own, the client still
 reloads the last committed SSR URL instead of leaving the predecessor's
 partially rendered results on screen.
 
-Finite navigation disables transport retries with `retryMaxCount: 0` (the
-pinned Datastar Core transport otherwise retries network exceptions even
-with `retry: "never"`).
+Finite navigation disables **Datastar-level** transport retries with
+`retryMaxCount: 0` (the pinned Datastar Core transport otherwise retries
+network exceptions even with `retry: "never"`). Browsers may transparently
+retransmit an idempotent GET if the TCP connection closes **before any HTTP
+response headers**. That network-layer behavior is outside Datastar and
+JavaScript retry controls; it must not be confused with Datastar-level
+retries. The browser regression therefore starts an SSE response before
+truncating it and checks for zero Datastar `retrying` events.
 
 URLs are restricted to a **same-origin absolute path on the form's route**.
 The client does not accept an arbitrary host, fragment, or the internal
