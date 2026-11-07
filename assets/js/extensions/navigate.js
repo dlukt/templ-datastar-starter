@@ -19,6 +19,26 @@ function canonicalPath(value, form) {
   return url.pathname + url.search;
 }
 
+function syncRouteTargets(path) {
+  const url = new URL(path, window.location.origin);
+  for (const el of document.querySelectorAll("[data-dsx-navigation-sync]")) {
+    switch (el.getAttribute("data-dsx-navigation-sync")) {
+      case "action":
+        if (el instanceof HTMLFormElement) el.setAttribute("action", path);
+        break;
+      case "value":
+        if (el instanceof HTMLInputElement) el.value = path;
+        break;
+      case "hide-without-query":
+        if (el instanceof HTMLElement) el.hidden = url.search === "";
+        break;
+    }
+  }
+  // A JS-rendering crawler should not see a canonical link for stale filters.
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (canonical) canonical.setAttribute("href", url.href);
+}
+
 attribute({
   name: "dsx-navigate",
   requirement: { key: "denied", value: "must" },
@@ -90,7 +110,7 @@ attribute({
       };
 
       document.addEventListener("datastar-fetch", onFetch);
-      if (status) status.textContent = "Loading activities…";
+      if (status) status.textContent = "Loading…";
 
       const run = async () => {
         try {
@@ -113,6 +133,7 @@ attribute({
           if (canonical !== previous) {
             window.history.pushState(window.history.state, "", canonical);
           }
+          syncRouteTargets(canonical);
           if (status) status.textContent = "";
         } catch (cause) {
           if (attached && !controller.signal.aborted && id === generation) {
