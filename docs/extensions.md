@@ -35,13 +35,75 @@ Example markup:
 requests, or re-render SSR data on Back/Forward. It is appropriate for purely
 client-side presentation state (layout, density, expanded section), **not**
 for Activity Board `q`, `category`, pagination or other server-owned filters.
-For those, use native GET navigation until a separate history + Datastar
-request-coordination adapter is implemented and verified. This is not a
-drop-in replacement for Datastar Pro's full `data-query-string` functionality.
+Use `data-dsx-navigate` for server-backed GET filters; `data-dsx-query` is
+not a drop-in replacement for Datastar Pro's full `data-query-string`
+functionality.
 
 The `dsx-` namespace avoids collisions with official Datastar plugins.
 Future extensions should document lifecycle, SSR/history implications, CSP
 and browser regression tests before being enabled.
+
+## `data-dsx-persist` — explicit local/session storage
+
+Source: `assets/js/extensions/persist.js`. This extension registers with the
+existing local Datastar v1.0.4 bundle. It is inert unless an element uses
+`data-dsx-persist`. It needs no Node runtime, external JavaScript framework,
+or changes to `app.js`. Remove the separate script tag to opt out entirely.
+
+Example markup:
+
+```html
+<div
+  data-signals="{panel: 'summary', rows: 20}"
+  data-dsx-persist="local:preferences-v1:panel,rows"
+>
+  <button type="button" data-on:click="$panel = 'details'">Details</button>
+</div>
+
+<div
+  data-signals="{draftText: ''}"
+  data-dsx-persist="session:editor-v1:draftText"
+>
+  <textarea data-bind:draft-text></textarea>
+</div>
+```
+
+The attribute value uses `local|session:namespace:signal[,signal]`.
+
+- `local` uses `localStorage` across browser restarts; `session` uses
+  `sessionStorage` for the current tab's session, including page reloads.
+- The namespace is an **explicit, versionable, application-defined** name
+  (letters, numbers, underscores or hyphens). Storage keys are namespaced as
+  `dsx:persist:v1:<namespace>:<signalPath>`. Change the namespace when
+  stored values need a schema reset or different defaults.
+- Only the listed, **already declared** Datastar Signals are read/written;
+  1–16 distinct safe paths per attribute. Storage entries are separate per
+  signal. Paths may be dot-separated, e.g. `ui.sidebarOpen`.
+- Supported values: strings, booleans and finite numbers. On hydration,
+  stored JSON is decoded only when its type matches the signal's declared
+  default. Missing, malformed, wrong-type, or oversized entries (over
+  16 KiB each) are ignored; the declared default remains in effect.
+- Hydration takes place **before the reactive writer subscribes**, so a
+  page refresh does not overwrite saved preferences with defaults. Returning
+  a signal to its declared default removes its key, rather than writing a
+  redundant default snapshot.
+- Browser storage may be unavailable (private-mode restrictions, security
+  policy, quota limits). Storage errors are ignored without interrupting
+  Datastar or preventing ordinary interaction.
+- When the owning DOM element is removed/morphed, Datastar disposes the
+  writer effect. Do not declare multiple owners for the same storage key.
+  Cross-tab synchronization and schema migrations are intentionally not
+  implemented by this first module.
+
+**Security / source of truth:** Web Storage is readable by same-origin
+JavaScript and persists outside the request. Never store secrets, access
+tokens, health/financial/personal data, passwords or authentication/session
+credentials. Only opt in **non-sensitive client-only UI state** (panel choice,
+density, safe drafts with no private content). Do **not** persist Activity
+Board filters, SSR-authoritative signals, or the same signal also controlled
+by `data-dsx-query`: restoring a local value can conflict with the URL and
+server state. Persisting a text field requires an explicit privacy review
+even when it is a UI draft.
 
 ## `data-dsx-navigate` — server-backed GET navigation
 
