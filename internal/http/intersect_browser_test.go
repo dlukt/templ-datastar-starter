@@ -112,12 +112,12 @@ document.addEventListener("securitypolicyviolation", e =>
 		const root = document.createElement("section");
 		root.id = "io-root";
 		root.setAttribute("data-signals",
-			"{ioVisible: false, ioSeen: false, ioNear: false}");
+			"{ioVisible: false, ioSeen: false, ioNear: false, ioCoreHits: 0}");
 
 		const output = document.createElement("output");
 		output.id = "io-display";
 		output.setAttribute("data-text",
-			"$ioVisible + ':' + $ioSeen + ':' + $ioNear");
+			"$ioVisible + ':' + $ioSeen + ':' + $ioNear + ':' + $ioCoreHits");
 		root.append(output);
 
 		const before = document.createElement("div");
@@ -134,6 +134,8 @@ document.addEventListener("securitypolicyviolation", e =>
 			["io-live", "data-dsx-intersect", "ioVisible"],
 			["io-once", "data-dsx-intersect__once", "ioSeen"],
 			["io-margin", "data-dsx-intersect__margin.200", "ioNear"],
+			// Datastar Core already handles one-shot visibility actions.
+			["io-core", "data-on-intersect__once", "$ioCoreHits++"],
 		]) {
 			const item = document.createElement("p");
 			item.id = id;
@@ -153,7 +155,7 @@ document.addEventListener("securitypolicyviolation", e =>
 		document.body.append(root);
 	})()`)
 
-	wait(`document.querySelector("#io-display")?.textContent === "false:false:false"`)
+	wait(`document.querySelector("#io-display")?.textContent === "false:false:false:0"`)
 
 	// Move the targets below the visible viewport by ~80px. Only the
 	// expanded rootMargin observer should report intersection.
@@ -162,23 +164,24 @@ document.addEventListener("securitypolicyviolation", e =>
 		const top = markers.getBoundingClientRect().top + window.scrollY;
 		window.scrollTo(0, top - window.innerHeight - 80);
 	})()`)
-	wait(`document.querySelector("#io-display")?.textContent === "false:false:true"`)
+	wait(`document.querySelector("#io-display")?.textContent === "false:false:true:0"`)
 
 	// Entry sets the live bit and one-shot latch; subsequent exit clears
 	// only the live bit. Entry again proves the observer remains reusable.
 	run(`document.querySelector("#io-markers").scrollIntoView({block:"center"})`)
-	wait(`document.querySelector("#io-display")?.textContent === "true:true:true"`)
+	wait(`document.querySelector("#io-display")?.textContent === "true:true:true:1"`)
 	run(`window.scrollTo(0, 0)`)
-	wait(`document.querySelector("#io-display")?.textContent === "false:true:false"`)
+	wait(`document.querySelector("#io-display")?.textContent === "false:true:false:1"`)
 	run(`document.querySelector("#io-markers").scrollIntoView({block:"center"})`)
-	wait(`document.querySelector("#io-display")?.textContent === "true:true:true"`)
+	wait(`document.querySelector("#io-display")?.textContent === "true:true:true:1"`)
 
 	// Cleanup must remove observers and reset live visibility. The once
 	// signal is a latched "ever seen" flag and remains true by design.
 	run(`document.querySelector("#io-live").remove();
 		document.querySelector("#io-margin").remove();
-		document.querySelector("#io-once").remove()`)
-	wait(`document.querySelector("#io-display")?.textContent === "false:true:false"`)
+		document.querySelector("#io-once").remove();
+		document.querySelector("#io-core").remove()`)
+	wait(`document.querySelector("#io-display")?.textContent === "false:true:false:1"`)
 	run(`window.scrollTo(0, 0)`)
 
 	var result struct {
@@ -193,7 +196,7 @@ document.addEventListener("securitypolicyviolation", e =>
 	})`, &result); err != nil {
 		t.Fatal(err)
 	}
-	if result.Display != "false:true:false" {
+	if result.Display != "false:true:false:1" {
 		t.Fatalf("intersection state changed after cleanup: %s", result.Display)
 	}
 	if result.NonceLeft || len(result.Violations) != 0 {
