@@ -109,6 +109,55 @@ document.addEventListener('securitypolicyviolation', (e) => {
 	if err := browser.waitExpr(ctx, session, `!!(document.getElementById('csp-probe') && document.getElementById('csp-probe').textContent === '1')`); err != nil {
 		return nil, "", false, fmt.Errorf("probe did not become 1: %w", err)
 	}
+	// Exercise the optional extension against the real vendored Datastar module.
+	// No application-specific markup is committed to the home page.
+	if err := browser.eval(ctx, session, `(() => {
+	  history.replaceState({}, "", "/?demoView=grid&lang=en#section");
+	  const owner = document.createElement("div");
+	  owner.id = "dsx-test";
+	  owner.setAttribute("data-signals", "{demoView: 'list'}");
+	  owner.setAttribute("data-dsx-query", "demoView");
+	  owner.setAttribute("data-text", "$demoView");
+	  document.body.append(owner);
+	  const button = document.createElement("button");
+	  button.id = "dsx-change";
+	  button.type = "button";
+	  button.setAttribute("data-on:click", "$demoView = 'cards'");
+	  document.body.append(button);
+	})()`); err != nil {
+		return nil, "", false, err
+	}
+	if err := browser.waitExpr(ctx, session, `document.getElementById("dsx-test")?.textContent === "grid"`); err != nil {
+		return nil, "", false, fmt.Errorf("dsx-query failed URL hydration: %w", err)
+	}
+	if err := browser.eval(ctx, session, `document.getElementById("dsx-change").click()`); err != nil {
+		return nil, "", false, err
+	}
+	if err := browser.waitExpr(ctx, session, `new URL(location.href).searchParams.get("demoView") === "cards" && new URL(location.href).searchParams.get("lang") === "en" && location.hash === "#section"`); err != nil {
+		return nil, "", false, fmt.Errorf("dsx-query failed reactive URL update: %w", err)
+	}
+	if err := browser.eval(ctx, session, `(() => {
+	  history.pushState({test: 1}, "", "/?demoView=timeline&lang=en#section");
+	  dispatchEvent(new PopStateEvent("popstate"));
+	})()`); err != nil {
+		return nil, "", false, err
+	}
+	if err := browser.waitExpr(ctx, session, `document.getElementById("dsx-test")?.textContent === "timeline"`); err != nil {
+		return nil, "", false, fmt.Errorf("dsx-query failed popstate restore: %w", err)
+	}
+	if err := browser.eval(ctx, session, `document.getElementById("dsx-test").remove()`); err != nil {
+		return nil, "", false, err
+	}
+	if err := browser.eval(ctx, session, `document.getElementById("dsx-change").click()`); err != nil {
+		return nil, "", false, err
+	}
+	var afterRemoval string
+	if err := browser.evalInto(ctx, session, `location.pathname + location.search + location.hash`, &afterRemoval); err != nil {
+		return nil, "", false, err
+	}
+	if afterRemoval != "/?demoView=timeline&lang=en#section" {
+		return nil, "", false, fmt.Errorf("dsx-query did not clean up after DOM removal: %s", afterRemoval)
+	}
 	var got struct {
 		Probe     string   `json:"probe"`
 		NonceLeft bool     `json:"nonceLeft"`
