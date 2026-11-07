@@ -54,7 +54,7 @@ make build
 ADDR=:8080 BASE_URL=https://example.com ./bin/server
 ```
 
-The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, `assets/js/extensions/query.js`, `assets/js/extensions/navigate.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
+The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, `assets/js/extensions/query.js`, `assets/js/extensions/navigate.js`, `assets/js/extensions/persist.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
 
 ## Tool pinning
 
@@ -85,8 +85,9 @@ It has no Node/bundler dependency and does not modify `assets/js/app.js`.
 It must **not** be used to mirror server-owned Activity Board filters: browser
 history alone cannot refresh SSR results. The extension is opt-out by removing
 its module script tag, and inert without `data-dsx-query` markup.
-The separate `data-dsx-navigate` extension progressively enhances GET forms using Datastar's own SSE client, commits server-authored canonical URLs after successful patches, and reloads a full SSR document on Back/Forward. The Activity Board enables it for search filters only. See [docs/extensions.md](docs/extensions.md) for examples, limitations and
-security considerations.
+The separate `data-dsx-navigate` extension progressively enhances GET forms using Datastar's own SSE client, commits server-authored canonical URLs after successful patches, and reloads a full SSR document on Back/Forward. The Activity Board enables it for search filters only.
+
+`data-dsx-persist` is a third, independent, optional ES module. It stores **explicitly selected non-sensitive scalar UI signals** in `localStorage` or `sessionStorage`, with application namespaces and safe recovery from invalid or unavailable storage. It must not persist server-owned filters, credentials or private data. See [docs/extensions.md](docs/extensions.md) for the syntax, limitations and security considerations.
 
 ## Security notes for this milestone
 
