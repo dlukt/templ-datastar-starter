@@ -234,6 +234,9 @@ alongside T1–T3 gates.
 
 Already present:
 - `dsx-query`, `dsx-navigate`, `dsx-persist`, `dsx-media`, `dsx-intersect`.
+- #8 `dsx-debounce` — lifecycle-safe trailing scalar state from arbitrary
+  signal writers, explicit output ownership, timer cancellation and cycle
+  rejection. See [ADR 0003](docs/adr/0003-debounced-signal-state.md).
 - #11 `dsx-scroll` — opt-in window/container scroll state for downstream
   application behavior, including frame coalescing, direction deadband,
   threshold hysteresis and morph-safe cleanup. See [ADR 0006](docs/adr/0006-scroll-observation.md).
@@ -244,14 +247,12 @@ Potential extensions have **separate issues**, not mandatory milestones:
   container queries do not suffice.
 
 Reassess prior discovery conclusions against downstream applications:
-- #8 `dsx-debounce` — arbitrary-source delayed state and lifecycle-safe
-  cancellation extend beyond the existing single-input Core recipe.
 - #9 `dsx-clipboard` — repeated accessible copy interactions can benefit from
   shared source/status/concurrency handling beyond one local URL button.
 - #10 `dsx-shortcut` — application-wide scopes, configurable combinations and
   conflict/editing guards need evaluation beyond one local Escape example.
 
-The earlier demo-based rejections in ADRs 0003–0005 are withdrawn. A template
+The earlier demo-based rejections in ADRs 0004–0005 are withdrawn. A template
 capability does not need a consumer in the bundled demo. Assess realistic
 applications generated from this template, Core/native alternatives and the
 value of shared lifecycle/accessibility behavior. The demo must not define

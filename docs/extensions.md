@@ -43,13 +43,80 @@ The `dsx-` namespace avoids collisions with official Datastar plugins.
 Future extensions should document lifecycle, SSR/history implications, CSP
 and browser regression tests before being enabled.
 
+## `data-dsx-debounce` — derived scalar state
+
+Source: `assets/js/extensions/debounce.js`, an independent optional module.
+Use it when a draft/computed signal can change through multiple controls,
+presets, programmatic code or SSE patches, and other components need a stable
+scalar after a quiet period. For a single debounced input action, use Core's
+existing event modifier (the next recipe).
+
+```html
+<section
+  data-signals="{filters: {draft: '', settled: ''}}"
+  data-dsx-debounce__delay.300ms="filters.draft -> filters.settled"
+>
+  <label for="filter-draft">Filter expression</label>
+  <input id="filter-draft" data-bind="filters.draft">
+  <button type="button" data-on:click="$filters.draft = 'status:open'">Open preset</button>
+  <output data-text="$filters.settled"></output>
+</section>
+```
+
+- The value is **one explicit `source.path -> output.path` pair**, not an
+  expression. Use predeclared dotted signal paths up to 128 characters. Each
+  segment starts with a letter or underscore and otherwise contains letters,
+  digits, underscores or hyphens. Reserved prototype segments and overlapping
+  source/output paths are rejected.
+- Both signals must start with the **same scalar type**: string, boolean or
+  finite number. Values are copied directly; strings are never code or HTML.
+  Declare the output as ordinary writable `data-signals` state; computed
+  values may be sources, not outputs.
+  Empty strings, zero and false are valid. Objects, arrays, null, functions,
+  NaN and infinities are unsupported. A later invalid/wrong-type source value
+  cancels pending work and preserves the last output; valid values recover.
+- The output keeps its declared SSR/current value on initialization. If the
+  source differs, its initial value is scheduled after the quiet period.
+  Matching defaults need no timer/write. Every valid source change replaces
+  the pending value and restarts the delay. Returning to the current output
+  cancels an obsolete publication without scheduling a redundant write.
+  This debounces changes observed by Datastar's reactive engine, not event
+  activity: equal assignments and net-unchanged batches do not restart it.
+- Delay defaults to **300 ms**. `__delay.Nms` accepts one integer from 0 to
+  60,000 milliseconds. Publication occurs after at least that quiet period;
+  browser scheduling/background throttling can delay it. Zero still uses a
+  later timer task, so same-task changes coalesce; use Core computed state for
+  immediate derivation. There is no leading/throttle mode or event listener.
+- Only source value/path presence is reactively tracked. Unrelated signal
+  patches or sibling key additions/removals do not reset the timer, and
+  reading/comparing the output does not subscribe to it. Deleted sources
+  cancel pending work without inventing a missing signal; recreation recovers.
+  Computed sources are supported when their dependencies are one-way.
+- Each output has one owner across active debounce bindings. A source can
+  fan out, and outputs can feed later bindings, but the module rejects known
+  direct/indirect cycles. Do not have computed sources or output consumers
+  feed their upstream inputs. Synchronous feedback caused by a publication
+  is suppressed; the module cannot analyze arbitrary asynchronous application
+  feedback. Do not give the output to another writer/storage/URL plugin.
+- Owner removal, value changes or delay-modifier changes dispose the old
+  effect, cancel its pending timer, release ownership and guard against stale
+  callbacks. A reconfigured owner starts fresh; cleanup keeps the last settled
+  output. At most one timer exists per owner, and unchanged values do not write.
+
+The module is inert without matching markup and removable by deleting its
+separate script tag. No application controller, HTTP client, persistence,
+framework, Node/bundler or `app.js` change is needed. Consumers still own
+validation, server authority, request cancellation/order and autosave logic;
+a delayed signal alone does not solve those protocols. See
+[ADR 0003](adr/0003-debounced-signal-state.md) for the concrete downstream case,
+Core/native comparison and Chromium regression coverage.
+
 ## Debounced values — use Core
 
-Core covers the single-input case below. The earlier rejection of a reusable
-`data-dsx-debounce` based on the bundled demo is withdrawn; arbitrary source
-writers and lifecycle-safe delayed state for downstream applications require
-a separate evaluation (see ADR 0003). For a simple client-only preview, keep
-the input immediate and copy it to a second signal with Core event debounce:
+Core covers the single-input case below. For a simple client-only preview,
+keep the input immediate and copy it to a second signal with event debounce.
+Use the source-observing extension above when writers and lifecycle extend
+beyond that one event path:
 
 ```html
 <section data-signals="{draft: '', settledDraft: ''}">
@@ -86,7 +153,7 @@ Do not assume `data-on-signal-patch__debounce` plus a filter is a general
 derived-signal solution in this pin: timing precedes filtering, so unrelated
 patches can suppress a pending source update. See the
 [decision and alternatives](adr/0003-debounced-signal-state.md) for the
-application-local timer option, lifecycle limits and browser regression.
+source-observing module, lifecycle limits and browser regressions.
 
 ## Copying public text — use the Clipboard API
 

@@ -118,6 +118,7 @@ The template currently offers these **independent opt-in modules**:
 | `data-dsx-media` | CSS media query results as boolean signals |
 | `data-dsx-intersect` | Intersection visibility as boolean signals |
 | `data-dsx-scroll` | Explicit window/container scroll state with frame coalescing and hysteresis |
+| `data-dsx-debounce` | Lifecycle-safe trailing scalar state from explicit source/output signals |
 
 They must remain inert without matching markup and removable without
 breaking native navigation, server rendering or unrelated components.

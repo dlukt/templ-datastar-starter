@@ -85,7 +85,7 @@ make build
 ADDR=:8080 BASE_URL=https://example.com ./bin/server
 ```
 
-The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, `assets/js/extensions/query.js`, `assets/js/extensions/navigate.js`, `assets/js/extensions/persist.js`, `assets/js/extensions/media.js`, `assets/js/extensions/intersect.js`, `assets/js/extensions/scroll.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
+The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, `assets/js/extensions/query.js`, `assets/js/extensions/navigate.js`, `assets/js/extensions/persist.js`, `assets/js/extensions/media.js`, `assets/js/extensions/intersect.js`, `assets/js/extensions/scroll.js`, `assets/js/extensions/debounce.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
 
 ## Tool pinning
 
@@ -144,10 +144,16 @@ coalescing and lifecycle cleanup; it is inert without its attribute. See the
 and [ADR 0006](docs/adr/0006-scroll-observation.md). CSS sticky positioning and
 scroll timelines remain useful alternatives for appearance alone.
 
-The debounce, clipboard and keyboard sections in
-[docs/extensions.md](docs/extensions.md) remain useful Core/native recipes.
-Their earlier demo-based rejections of reusable extensions are withdrawn;
-[ADR 0003](docs/adr/0003-debounced-signal-state.md),
+The optional `data-dsx-debounce` module publishes explicitly named scalar
+source state to a separate output after a quiet period. It observes changes
+from controls, computed values, programmatic code and SSE patches, and cancels
+pending work on changes or DOM reconfiguration/removal. See the
+[derived-state contract](docs/extensions.md#data-dsx-debounce--derived-scalar-state)
+and [ADR 0003](docs/adr/0003-debounced-signal-state.md). Core's event debounce
+remains the simpler choice for one input action.
+
+The clipboard and keyboard Core/native recipes remain useful examples.
+Their earlier demo-based extension rejections are withdrawn;
 [ADR 0004](docs/adr/0004-user-initiated-clipboard.md) and
 [ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md) require reassessment
 against downstream application needs. Demo usage is not a product decision gate.
