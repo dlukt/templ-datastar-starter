@@ -136,6 +136,12 @@ for infinite scroll.
 See [docs/extensions.md](docs/extensions.md) for syntax, limitations and
 security considerations.
 
+For delayed input-derived values, use Core's event debounce with a separate
+output signal. The [debounced-value recipe](docs/extensions.md#debounced-values--use-core)
+and [issue #8 decision](docs/adr/0003-debounced-signal-state.md) explain the
+initial values, scalar types and timer cleanup limits. No `dsx-debounce`
+module is added.
+
 ## Security notes for this milestone
 
 Responses send a CSP of `script-src 'self' 'nonce-...'` and `style-src 'self'`, with no `unsafe-eval` and no `unsafe-inline`. Each full document gets a new nonce on `<html data-nonce>` and on its external scripts. Datastar's default compiler needs `unsafe-eval`; nonce mode does not. A local Chromium load of this server ran the hidden `$cspprobe = 1` expression, removed `data-nonce`, and reported no `unsafe-eval` violation. Omitting `data-nonce` made that check time out. That run is not CI. See `docs/adr/0002-datastar-request-contract.md`.

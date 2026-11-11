@@ -43,6 +43,50 @@ The `dsx-` namespace avoids collisions with official Datastar plugins.
 Future extensions should document lifecycle, SSR/history implications, CSP
 and browser regression tests before being enabled.
 
+## Debounced values — use Core
+
+Issue #8 was evaluated against the pinned Datastar Core v1.0.4. **No
+`data-dsx-debounce` extension is needed for the current use cases.** For a
+client-only preview, keep the bound input immediate and copy it to a second
+signal with Core's trailing event debounce:
+
+```html
+<section data-signals="{draft: '', settledDraft: ''}">
+  <label for="preview-draft">Preview text</label>
+  <input id="preview-draft" data-bind:draft
+    data-on:input__debounce.300ms="el.isConnected && ($settledDraft = $draft)">
+  <output data-text="$settledDraft"></output>
+</section>
+```
+
+- Declare both signals explicitly. Their initial values remain as declared
+  until the first input settles; use matching defaults for an initial preview.
+- `draft` follows input immediately. `settledDraft` copies its current value
+  after at least 300 ms without another input event (browser scheduling may
+  delay execution). New input replaces the pending timer. This is trailing
+  debounce; throttle instead limits a stream's update rate.
+- Assignment preserves strings, numbers and booleans without interpolating
+  them into code. Use `type="number"` or `type="checkbox"` with matching
+  numeric/boolean signal defaults for those controls; validate application
+  input separately. Render text with `data-text`, not HTML injection.
+- The handler only writes the output. Programmatic changes to the source
+  do not emit input events. Do not have output consumers write the source.
+- The `el.isConnected` guard suppresses a pending write after owner removal
+  or replacement. Core v1.0.4 removes listeners but **does not cancel pending
+  debounce timers on cleanup**. Keep the handler stable: in-place handler
+  morphs or removing/re-adding the same node need explicit application timer
+  disposal, beyond this recipe's guard.
+
+For a debounced fetch or other action, use Core's event modifier directly;
+there is no need for an intermediate signal. Keep server-owned filters in
+ordinary GET forms / `data-dsx-navigate` rather than mirroring SSR state.
+
+Do not assume `data-on-signal-patch__debounce` plus a filter is a general
+derived-signal solution in this pin: timing precedes filtering, so unrelated
+patches can suppress a pending source update. See the
+[decision and alternatives](adr/0003-debounced-signal-state.md) for the
+application-local timer option, lifecycle limits and browser regression.
+
 ## `data-dsx-persist` — explicit local/session storage
 
 Source: `assets/js/extensions/persist.js`. This extension registers with the
