@@ -202,6 +202,14 @@ func TestDatastarScrollCSSBrowser(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	home := func() {
+		t.Helper()
+		// Isolate native Home from any in-flight End animation. An instant
+		// midpoint cancels that motion and establishes a checked start state.
+		run(`(() => { const panel = window.__reader('reader-panel'); panel.scrollTo({top: (panel.scrollHeight - panel.clientHeight) / 2, behavior: 'instant'}); })()`)
+		wait(`Math.abs(window.__ratio('reader-panel') - 0.5) < 0.03 && (!window.__timelines || Math.abs(window.__progress('reader-panel') - 0.5) < 0.03)`)
+		press("Home", "Home", 36)
+	}
 	helpers := func() {
 		t.Helper()
 		run(`window.__timelines = CSS.supports('scroll-timeline', '--reader-scroll block') && CSS.supports('animation-timeline', '--reader-scroll');
@@ -257,7 +265,7 @@ func TestDatastarScrollCSSBrowser(t *testing.T) {
 	// Native keyboard scrolling, including a return to top, needs no handler.
 	press("End", "End", 35)
 	wait(`window.__ratio('reader-panel') > 0.99 && (!window.__timelines || window.__progress('reader-panel') > 0.99)`)
-	press("Home", "Home", 36)
+	home()
 	wait(`window.__reader('reader-panel').scrollTop === 0 && (!window.__timelines || window.__progress('reader-panel') < 0.01)`)
 	assert(`document.activeElement.id === 'reader-panel' && window.__sticky('reader-panel')`)
 
@@ -306,6 +314,6 @@ func TestDatastarScrollCSSBrowser(t *testing.T) {
 	press("End", "End", 35)
 	wait(`window.__ratio('reader-panel') > 0.99 && (!window.__timelines || window.__progress('reader-panel') > 0.99)`)
 	assert(`window.__sticky('reader-panel')`)
-	press("Home", "Home", 36)
+	home()
 	wait(`window.__reader('reader-panel').scrollTop === 0 && (!window.__timelines || window.__progress('reader-panel') < 0.01)`)
 }
