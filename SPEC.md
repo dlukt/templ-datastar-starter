@@ -117,6 +117,7 @@ The template currently offers these **independent opt-in modules**:
 | `data-dsx-persist` | Explicit safe scalar signal persistence in browser storage |
 | `data-dsx-media` | CSS media query results as boolean signals |
 | `data-dsx-intersect` | Intersection visibility as boolean signals |
+| `data-dsx-scroll` | Explicit window/container scroll state with frame coalescing and hysteresis |
 
 They must remain inert without matching markup and removable without
 breaking native navigation, server rendering or unrelated components.
@@ -124,6 +125,13 @@ Every extension documents signal ownership, SSR fallback, browser support,
 lifecycle cleanup, CSP and tests. Never duplicate built-in Datastar features
 just to add an extension. Ideas tracked in separate GitHub issues are **not**
 mandatory release requirements.
+
+Evaluate reusable capabilities against realistic applications generated
+from this template. Their absence from the bundled demo is not evidence
+that a general-purpose capability is unnecessary. Compare against Core and
+native alternatives, including lifecycle, accessibility and repetition
+across downstream applications; examples illustrate these decisions rather
+than defining the product's limits.
 
 ## 4. Examples are replaceable, not the product
 

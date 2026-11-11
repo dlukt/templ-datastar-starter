@@ -233,32 +233,29 @@ alongside T1–T3 gates.
 ## 5. Optional extension backlog
 
 Already present:
-- `dsx-query`, `dsx-navigate`, `dsx-persist`, `dsx-media`,
-  `dsx-intersect`.
+- `dsx-query`, `dsx-navigate`, `dsx-persist`, `dsx-media`, `dsx-intersect`.
+- #11 `dsx-scroll` — opt-in window/container scroll state for downstream
+  application behavior, including frame coalescing, direction deadband,
+  threshold hysteresis and morph-safe cleanup. See [ADR 0006](docs/adr/0006-scroll-observation.md).
 
 Potential extensions have **separate issues**, not mandatory milestones:
 - #12 `dsx-network` — browser connectivity **hint**, not proof of reachability.
 - #13 `dsx-resize` — ResizeObserver-based element size signal, if CSS
   container queries do not suffice.
 
-Evaluated without adding a module:
+Reassess prior discovery conclusions against downstream applications:
+- #8 `dsx-debounce` — arbitrary-source delayed state and lifecycle-safe
+  cancellation extend beyond the existing single-input Core recipe.
+- #9 `dsx-clipboard` — repeated accessible copy interactions can benefit from
+  shared source/status/concurrency handling beyond one local URL button.
+- #10 `dsx-shortcut` — application-wide scopes, configurable combinations and
+  conflict/editing guards need evaluation beyond one local Escape example.
 
-- #8 `dsx-debounce` — Core event debounce covers the input/preview case;
-  [ADR 0003](docs/adr/0003-debounced-signal-state.md) records alternatives,
-  pinned timer/filtering limits and the conditions for revisiting it.
-- #9 `dsx-clipboard` — native selection plus a Core click/Clipboard API
-  recipe covers public share URLs; [ADR 0004](docs/adr/0004-user-initiated-clipboard.md)
-  records the decision, permission/lifecycle boundaries and browser checks.
-- #10 `dsx-shortcut` — native controls and scoped Core keydown cover the
-  current candidates; [ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md)
-  records matching/priority rules, editing/IME boundaries and morph cleanup.
-- #11 `dsx-scroll` — no behavioral signal consumer; prefer sticky/CSS
-  timelines for appearance. [ADR 0006](docs/adr/0006-scroll-observation.md)
-  records nested ownership, visual limits and the future signal contract.
-
-Do not build features simply because issues exist. Reassess each against
-pinned Datastar Core and native browser capabilities, then decide based on
-actual template users and maintenance burden.
+The earlier demo-based rejections in ADRs 0003–0005 are withdrawn. A template
+capability does not need a consumer in the bundled demo. Assess realistic
+applications generated from this template, Core/native alternatives and the
+value of shared lifecycle/accessibility behavior. The demo must not define
+the template's product boundary.
 
 ## 6. Security and API boundaries to retain
 

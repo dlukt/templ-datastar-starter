@@ -186,6 +186,7 @@ func TestDatastarScrollCSSBrowser(t *testing.T) {
 			var state string
 			_ = browser.evalInto(ctx, session, `JSON.stringify({url: location.href,
 				top: document.getElementById('reader-panel')?.scrollTop,
+				focus: document.activeElement?.id,
 				style: document.querySelector('.reader-progress') && getComputedStyle(document.querySelector('.reader-progress')).transform,
 				csp: window.__scrollCSP})`, &state)
 			t.Fatalf("%v; scroll CSS state: %s", err, state)
@@ -226,6 +227,7 @@ func TestDatastarScrollCSSBrowser(t *testing.T) {
 		call("Emulation.setEmulatedMedia", map[string]any{"features": []map[string]string{{"name": "prefers-reduced-motion", "value": value}}})
 	}
 	call("Page.enable", map[string]any{})
+	call("Emulation.setFocusEmulationEnabled", map[string]any{"enabled": true})
 	call("Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": `
         window.__scrollCSP = []; window.__scrollPatches = 0;
         document.addEventListener('securitypolicyviolation', e => window.__scrollCSP.push(e.violatedDirective + ' ' + e.blockedURI));
