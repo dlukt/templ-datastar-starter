@@ -148,6 +148,12 @@ It keeps a selectable SSR fallback, reports success/failure and documents
 the permission and DOM lifecycle boundaries. [Issue #9's evaluation](docs/adr/0004-user-initiated-clipboard.md)
 does not add a `dsx-clipboard` module.
 
+For optional keyboard conveniences, prefer native controls and the
+[scoped Core keydown recipe](docs/extensions.md#scoped-keyboard-shortcuts--use-native-controls-and-core).
+[Issue #10's evaluation](docs/adr/0005-scoped-keyboard-shortcuts.md) covers
+focus, editability, composition, conflicts and listener cleanup without a
+`dsx-shortcut` module or default global key bindings.
+
 ## Security notes for this milestone
 
 Responses send a CSP of `script-src 'self' 'nonce-...'` and `style-src 'self'`, with no `unsafe-eval` and no `unsafe-inline`. Each full document gets a new nonce on `<html data-nonce>` and on its external scripts. Datastar's default compiler needs `unsafe-eval`; nonce mode does not. A local Chromium load of this server ran the hidden `$cspprobe = 1` expression, removed `data-nonce`, and reported no `unsafe-eval` violation. Omitting `data-nonce` made that check time out. That run is not CI. See `docs/adr/0002-datastar-request-contract.md`.
