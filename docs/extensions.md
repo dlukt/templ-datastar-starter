@@ -162,6 +162,87 @@ global listener, timer, framework or `app.js` change is needed.
 See [ADR 0004](adr/0004-user-initiated-clipboard.md) for the alternatives,
 browser evidence and conditions for revisiting an extension.
 
+## Scoped keyboard shortcuts — use native controls and Core
+
+Issue #10 does not add `data-dsx-shortcut`. Core v1.0.4 already supports
+`data-on:keydown`, `data-on:keydown__window` and
+`data-on:keydown__document`; an extension is not needed to invoke existing
+expressions or actions. Start with native buttons, links, forms and
+disclosures, and keep the UI kit's dialog/menu keyboard behavior intact.
+
+This optional example adds **only unmodified Escape**, only when the user
+enables it and focus is inside an open Preview disclosure. Its summary
+remains the native way to open/close it, including without JavaScript.
+There is no default global shortcut or new combination-string syntax.
+Use unique IDs for each instance.
+
+```html
+<section id="preview-shortcut">
+  <label hidden data-attr:hidden="false">
+    <input id="preview-escape-enabled" type="checkbox">
+    Enable Escape to close Preview while focus is inside it
+  </label>
+  <details id="preview-disclosure" data-local-keys
+    data-on:keydown="
+      const target = evt.composedPath()[0];
+      if (!document.getElementById('preview-escape-enabled').checked
+        || !el.isConnected || !el.open || !el.contains(document.activeElement) || evt.defaultPrevented
+        || evt.key !== 'Escape' || evt.isComposing || evt.keyCode === 229 || evt.repeat
+        || evt.ctrlKey || evt.metaKey || evt.altKey || evt.shiftKey || evt.getModifierState('AltGraph')
+        || document.fullscreenElement || document.querySelector('dialog[open], :popover-open')) return;
+      if (!(target instanceof HTMLElement) || target.getRootNode() !== document
+        || target.isContentEditable
+        || target.closest('input, textarea, select, [role=textbox], [role=combobox], [role=searchbox], [data-shortcuts-ignore], dialog, [popover]')
+        || target.closest('details, [data-local-keys]') !== el) return;
+      evt.preventDefault();
+      el.open = false;
+      el.querySelector(':scope > summary').focus();
+    ">
+    <summary id="preview-summary">Preview</summary>
+    <p>Preview content remains available through the native disclosure.</p>
+    <button id="preview-action" type="button">Inspect preview</button>
+  </details>
+</section>
+```
+
+Scope and conflict rules are explicit:
+
+- Match `evt.key === 'Escape'` with **all four modifier flags false**.
+  Ignore AltGraph, repeat, IME composition and the legacy composition key code 229.
+  No letter shortcut, browser command, `accesskey` or modifier chord is bound.
+- A child that already called `preventDefault()` wins. Then editable fields,
+  contenteditable, text/combobox/searchbox widgets, native dialogs/popovers,
+  and `data-shortcuts-ignore` regions retain their keys. Shadow-root event
+  origins are ignored; mark custom/closed-shadow editor hosts with
+  `data-shortcuts-ignore` because their internal editability is not exposed.
+- Only the nearest disclosure/`data-local-keys` scope may handle the event.
+  The parent does not retry a declined nested scope. Focus outside the
+  disclosure, a closed disclosure, a disabled opt-in, fullscreen, or an open
+  native dialog/popover leave the event alone. Native popup priority also
+  applies while focus remains on its invoker. A match closes just that
+  disclosure and returns focus to its visible summary.
+- Call `evt.preventDefault()` **inside the matching branch**. Do not add
+  `__prevent`, `__stop` or `__capture`: Core's `__prevent` runs before the
+  expression's guards and would swallow unmatched keys. This recipe does
+  not stop propagation or attach global listeners.
+
+No combination is universally free of browser, OS or assistive-technology
+conflicts. Keep optional application shortcuts scoped, discoverable and
+disableable; do not take over Ctrl/Meta+K, Ctrl/Meta+L, browser navigation or
+screen-reader commands. Native controls and application UI must remain usable
+without the shortcut. This example is not a replacement for a dialog's or
+menu's keyboard implementation.
+
+Core owns the listener and removes it when the attribute/owner is removed
+or replaced by a morph. Keep one owner per scope and do not bind the same
+action through both `__window` and `__document`. These wider targets still
+require focus/editability/conflict guards; choose them only for an actual
+application-wide requirement. There are no delayed actions, extra module,
+framework, bundler or `app.js` changes here.
+
+See [ADR 0005](adr/0005-scoped-keyboard-shortcuts.md) for the decision,
+alternatives and Chromium coverage.
+
 ## `data-dsx-persist` — explicit local/session storage
 
 Source: `assets/js/extensions/persist.js`. This extension registers with the

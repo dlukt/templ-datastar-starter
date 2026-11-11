@@ -237,7 +237,6 @@ Already present:
   `dsx-intersect`.
 
 Potential extensions have **separate issues**, not mandatory milestones:
-- #10 `dsx-shortcut` — **discovery first**; Core has window/document keydown.
 - #11 `dsx-scroll` — scroll signals, only for a genuine behavioral need.
 - #12 `dsx-network` — browser connectivity **hint**, not proof of reachability.
 - #13 `dsx-resize` — ResizeObserver-based element size signal, if CSS
@@ -251,6 +250,9 @@ Evaluated without adding a module:
 - #9 `dsx-clipboard` — native selection plus a Core click/Clipboard API
   recipe covers public share URLs; [ADR 0004](docs/adr/0004-user-initiated-clipboard.md)
   records the decision, permission/lifecycle boundaries and browser checks.
+- #10 `dsx-shortcut` — native controls and scoped Core keydown cover the
+  current candidates; [ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md)
+  records matching/priority rules, editing/IME boundaries and morph cleanup.
 
 Do not build features simply because issues exist. Reassess each against
 pinned Datastar Core and native browser capabilities, then decide based on
