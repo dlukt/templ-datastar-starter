@@ -4,6 +4,8 @@ package e2e
 
 import (
 	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"net/http"
 	"os"
@@ -12,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dlukt/templ-datastar-starter/internal/datastar"
 )
 
 func TestProductionBinary(t *testing.T) {
@@ -82,6 +86,11 @@ func TestProductionBinary(t *testing.T) {
 	if strings.Contains(strings.ToLower(html), "unpkg.com") || strings.Contains(html, "jsdelivr") {
 		t.Fatalf("binary HTML references a CDN: %s", html)
 	}
+	csp := home.Header.Get("Content-Security-Policy")
+	if !strings.Contains(csp, "script-src 'self' 'nonce-") ||
+		strings.Contains(csp, "unsafe-eval") || strings.Contains(csp, "unsafe-inline") {
+		t.Fatalf("binary must serve Core under strict nonce CSP: %q", csp)
+	}
 
 	activities, err := client.Get(base + "/activities")
 	if err != nil {
@@ -124,6 +133,12 @@ func TestProductionBinary(t *testing.T) {
 		}
 		if !strings.Contains(html, path) {
 			t.Fatalf("home HTML does not reference %s", path)
+		}
+		if path == "/assets/js/datastar.js" {
+			sum := sha256.Sum256(body)
+			if got := hex.EncodeToString(sum[:]); got != datastar.ClientBundleSHA256 {
+				t.Fatalf("binary Core checksum = %s, want pinned %s", got, datastar.ClientBundleSHA256)
+			}
 		}
 	}
 	const marker = `src="/assets/js/shadcn-templ-`
