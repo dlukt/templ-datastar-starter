@@ -154,6 +154,12 @@ For optional keyboard conveniences, prefer native controls and the
 focus, editability, composition, conflicts and listener cleanup without a
 `dsx-shortcut` module or default global key bindings.
 
+For scroll-driven appearance, start with the
+[sticky header and CSS timeline recipe](docs/extensions.md#scroll-driven-appearance--prefer-css).
+[Issue #11's evaluation](docs/adr/0006-scroll-observation.md) documents nested
+scroll ownership, reduced-motion/no-JS fallback and the behavioral requirements
+that would justify revisiting `dsx-scroll`.
+
 ## Security notes for this milestone
 
 Responses send a CSP of `script-src 'self' 'nonce-...'` and `style-src 'self'`, with no `unsafe-eval` and no `unsafe-inline`. Each full document gets a new nonce on `<html data-nonce>` and on its external scripts. Datastar's default compiler needs `unsafe-eval`; nonce mode does not. A local Chromium load of this server ran the hidden `$cspprobe = 1` expression, removed `data-nonce`, and reported no `unsafe-eval` violation. Omitting `data-nonce` made that check time out. That run is not CI. See `docs/adr/0002-datastar-request-contract.md`.

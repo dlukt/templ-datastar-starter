@@ -237,7 +237,6 @@ Already present:
   `dsx-intersect`.
 
 Potential extensions have **separate issues**, not mandatory milestones:
-- #11 `dsx-scroll` — scroll signals, only for a genuine behavioral need.
 - #12 `dsx-network` — browser connectivity **hint**, not proof of reachability.
 - #13 `dsx-resize` — ResizeObserver-based element size signal, if CSS
   container queries do not suffice.
@@ -253,6 +252,9 @@ Evaluated without adding a module:
 - #10 `dsx-shortcut` — native controls and scoped Core keydown cover the
   current candidates; [ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md)
   records matching/priority rules, editing/IME boundaries and morph cleanup.
+- #11 `dsx-scroll` — no behavioral signal consumer; prefer sticky/CSS
+  timelines for appearance. [ADR 0006](docs/adr/0006-scroll-observation.md)
+  records nested ownership, visual limits and the future signal contract.
 
 Do not build features simply because issues exist. Reassess each against
 pinned Datastar Core and native browser capabilities, then decide based on

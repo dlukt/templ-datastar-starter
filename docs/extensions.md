@@ -243,6 +243,111 @@ framework, bundler or `app.js` changes here.
 See [ADR 0005](adr/0005-scoped-keyboard-shortcuts.md) for the decision,
 alternatives and Chromium coverage.
 
+## Scroll-driven appearance — prefer CSS
+
+Issue #11 does not add `data-dsx-scroll`: the starter has no behavior that
+needs position/direction signals. Keep a header visible with CSS sticky
+positioning. Use an optional CSS scroll timeline for decoration, rather
+than copying every scroll offset into reactive state.
+
+This reader has a persistent heading and a decorative progress line. The
+scroll owner is **the reader container**, not the window or an outer
+scroller. It works without JavaScript. Use unique IDs for each instance:
+
+```html
+<section id="reader-panel" class="reader-panel" tabindex="0" role="region" aria-labelledby="reader-title">
+  <header class="reader-header">
+    <h2 id="reader-title">Preview</h2>
+    <div class="reader-progress" aria-hidden="true"></div>
+  </header>
+  <article class="reader-content">
+    <p>A server-rendered preview remains readable before any JavaScript runs.</p>
+    <p>The heading stays visible while this container scrolls.</p>
+    <p>Use the scrollbar, wheel, touch or keyboard to move through the content.</p>
+    <p>The progress line is decorative; it does not hide navigation or content.</p>
+    <p>Scrolling another container does not change this reader's progress.</p>
+    <p>Scrolling upward reverses the visual progress directly.</p>
+    <p>Returning to the top restores the start of the timeline.</p>
+    <p>No client signal, history entry or stored preference is required.</p>
+  </article>
+</section>
+```
+
+Put these rules in a **same-origin external stylesheet**, such as the
+application's existing `assets/css/app.css`; inline styles conflict with
+this starter's CSP. The snippet is documentation, not a default UI change.
+
+```css
+.reader-panel {
+  max-block-size: 16rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  scroll-timeline: --reader-scroll block;
+}
+.reader-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+}
+.reader-content { padding: 0.5rem; }
+.reader-progress {
+  block-size: 0.25rem;
+  background: var(--primary);
+  transform-origin: left;
+  transform: scaleX(0);
+  visibility: hidden;
+}
+@supports (scroll-timeline: --reader-scroll block) and (animation-timeline: --reader-scroll) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reader-progress {
+      visibility: visible;
+      animation: reader-fill 1ms linear both;
+      animation-timeline: --reader-scroll;
+    }
+    @keyframes reader-fill {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+  }
+}
+```
+
+The named timeline resolves to the reader ancestor, including when readers
+are nested. For a genuine **document-wide** visual timeline, explicitly use
+`animation-timeline: scroll(root block)` instead. Sticky uses the nearest
+ancestor with a scrolling mechanism: accidental `overflow` on an ancestor
+can change its owner. Set an inset and allow enough scrolling content.
+
+Without scroll-timeline support, or with reduced motion, the progress line
+is hidden and the heading stays sticky. Its space is reserved, and the
+heading/content never depend on animation. CSS samples the browser's actual
+position, including restored positions; there is no SSR signal default or
+hydration write to flash a header into the wrong state. Declare
+`animation-timeline` after the `animation` shorthand, which resets it.
+
+This is **position-based appearance**, not a direction/velocity signal or a
+hysteretic hide-on-scroll controller. CSS progress simply reverses on upward
+scroll; it cannot replace a behavioral contract that accumulates movement
+or uses distinct enter/exit thresholds. Do not hide focused controls or make
+essential navigation depend on animation.
+
+For actions at a visible sentinel, use Core's `data-on-intersect`. The
+existing `data-dsx-intersect` supplies viewport visibility booleans when
+that is the actual requirement; it does not expose custom scrolling roots,
+offset or direction. Core can bind `data-on:scroll__passive` to a container
+or `data-on:scroll__window__passive` to the window. A listener alone does not
+provide frame coalescing, initial sampling, hysteresis or pending-work
+cleanup. Do not infer those guarantees from a timing modifier or paste an
+unmanaged `requestAnimationFrame` callback into `data-effect`.
+
+CSS requires no application listeners, scheduled writes or signal ownership
+to clean up after a morph. Nothing automatically synchronizes scrolling to
+the URL, history or storage. See [ADR 0006](adr/0006-scroll-observation.md) for
+the alternatives and the requirements for reconsidering a signal extension.
+
 ## `data-dsx-persist` — explicit local/session storage
 
 Source: `assets/js/extensions/persist.js`. This extension registers with the
