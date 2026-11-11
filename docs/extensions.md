@@ -45,10 +45,11 @@ and browser regression tests before being enabled.
 
 ## Debounced values — use Core
 
-Issue #8 was evaluated against the pinned Datastar Core v1.0.4. **No
-`data-dsx-debounce` extension is needed for the current use cases.** For a
-client-only preview, keep the bound input immediate and copy it to a second
-signal with Core's trailing event debounce:
+Core covers the single-input case below. The earlier rejection of a reusable
+`data-dsx-debounce` based on the bundled demo is withdrawn; arbitrary source
+writers and lifecycle-safe delayed state for downstream applications require
+a separate evaluation (see ADR 0003). For a simple client-only preview, keep
+the input immediate and copy it to a second signal with Core event debounce:
 
 ```html
 <section data-signals="{draft: '', settledDraft: ''}">
@@ -89,9 +90,10 @@ application-local timer option, lifecycle limits and browser regression.
 
 ## Copying public text — use the Clipboard API
 
-Issue #9 does not add a `data-dsx-clipboard` extension: an explicit public
-share URL can use a native button, Core's `data-on:click` and
-`navigator.clipboard.writeText`. No current consumers justify a separate API.
+A public share URL can use a native button, Core's `data-on:click` and
+`navigator.clipboard.writeText`. This is one valid local recipe, not a reason
+to reject reusable copy behavior for downstream applications. The earlier
+demo-based rejection of `data-dsx-clipboard` is withdrawn (see ADR 0004).
 
 Keep the URL visible and selectable in the server-rendered HTML. The button
 is hidden until Datastar initializes, so the native manual-copy fallback
@@ -164,11 +166,12 @@ browser evidence and conditions for revisiting an extension.
 
 ## Scoped keyboard shortcuts — use native controls and Core
 
-Issue #10 does not add `data-dsx-shortcut`. Core v1.0.4 already supports
-`data-on:keydown`, `data-on:keydown__window` and
-`data-on:keydown__document`; an extension is not needed to invoke existing
-expressions or actions. Start with native buttons, links, forms and
-disclosures, and keep the UI kit's dialog/menu keyboard behavior intact.
+Core v1.0.4 supports `data-on:keydown`, `data-on:keydown__window` and
+`data-on:keydown__document`. These are useful building blocks for local
+expressions/actions. They do not decide whether downstream applications
+benefit from reusable key matching, editing guards and conflict/lifecycle
+management. The earlier demo-based rejection of `data-dsx-shortcut` is
+withdrawn (see ADR 0005). Preserve native and UI-kit keyboard behavior.
 
 This optional example adds **only unmodified Escape**, only when the user
 enables it and focus is inside an open Preview disclosure. Its summary
@@ -242,6 +245,192 @@ framework, bundler or `app.js` changes here.
 
 See [ADR 0005](adr/0005-scoped-keyboard-shortcuts.md) for the decision,
 alternatives and Chromium coverage.
+
+## `data-dsx-scroll` — observable window/container state
+
+Source: `assets/js/extensions/scroll.js`, an independent optional module.
+It supports downstream behaviors such as pausing a log reader's auto-follow
+while someone reads earlier entries, or making controls react to sustained
+scroll direction. CSS cannot provide application signals or own scheduled
+reactive writes; a bare Core scroll expression does not package that lifecycle.
+Use CSS for appearance alone (the next recipe), and this bridge for behavior.
+
+```html
+<section
+  class="log-scroller"
+  data-signals="{reader: {y: 0, max: 0, direction: 'idle', past: false}}"
+  data-dsx-scroll="y=reader.y; max=reader.max; direction=reader.direction; past=reader.past"
+>
+  <!-- Application-rendered log entries go here. Give this element overflow:auto and a bounded height. -->
+</section>
+<p data-text="$reader.max - $reader.y > 64 ? 'Reading earlier entries' : 'Near latest entries'"></p>
+
+<div
+  data-signals="{viewportY: 0, scrollDirection: 'idle', headerPast: false}"
+  data-dsx-scroll__window__enter.120__exit.72__distance.12="y=viewportY; direction=scrollDirection; past=headerPast"
+></div>
+```
+
+The value is a semicolon-separated selection of `field=signal.path` bindings.
+Choose 1–4 distinct fields; each output is a predeclared scalar with one owner.
+Safe dotted paths are accepted; duplicate/overlapping paths and prototype
+segments are rejected, including across different owners. Never share these
+outputs with URL/storage plugins or other writers.
+
+| Field | Declared type | Published value |
+| --- | --- | --- |
+| `y` | finite number | Native vertical offset clamped to `0..max`, in CSS pixels |
+| `max` | finite number | `max(0, scrollHeight - clientHeight)` for the selected source |
+| `direction` | string: `idle`, `up` or `down` | Direction of sampled movement, with a reversal deadband |
+| `past` | boolean | Hysteretic threshold state; enter high, leave low |
+
+- The element itself is the default scroll source. `__window` observes the
+  document scroller; its DOM owner can be a separate marker. Nested container
+  events are ignored by outer/window observers. Each source can have several
+  owners only when their output paths are disjoint; one scroll attribute per
+  owner. This first module is vertical only.
+- Default thresholds are `__enter.96__exit.64` pixels. Set `past=true` at
+  `y >= enter`, false at `y <= exit`, and retain its previous state between
+  the two. Both accept integer pixels `0..1000000` (enter must be at least 1)
+  and require `exit < enter`; set both when customizing a lower enter value.
+- `__distance.8` defaults to an 8-pixel direction deadband (integer 1–1000).
+  Starting from `idle`, accumulate distance from the initial sample. Once
+  moving down/up, track the highest/lowest sampled position and reverse only
+  after that much opposite movement. Tiny changes do not flip direction.
+  Direction persists while stationary; returning to `y=0` resets it to `idle`.
+  Programmatic scroll changes are measured too; this is not proof of user intent.
+- Declare usable SSR defaults, normally `0`, `0`, `'idle'`, `false`. The module
+  subscribes and synchronously samples the actual current/restored position;
+  initial direction is `idle`, and initial `past` is recalculated outside the
+  deadband or retains the declared boolean inside it. A non-scrollable source
+  publishes zero position/range and idle direction. Keep essential UI visible
+  before initialization and avoid hiding focused controls in consumers.
+- Passive scroll listeners coalesce into at most one pending animation frame
+  per owner. Each frame samples the latest native position and publishes only
+  changed fields in one batch. The module does not subscribe to its outputs,
+  run an inactivity timer or infer movements between sampled frames.
+- Window resize and container `ResizeObserver` notifications resample the
+  source. After content-only growth/shrink, dispatch
+  `owner.dispatchEvent(new Event('dsx-scroll-refresh'))` to resample without
+  scrolling. For `__window`, dispatch it on the marker owner. Applications
+  own the timing of content updates and any auto-follow/request action.
+- Removal or attribute/modifier reconfiguration disposes listeners/observers,
+  cancels the pending frame, releases output ownership, and guards stale
+  callbacks. Cleanup retains the last output snapshot; a new owner samples
+  its own source. There is no automatic URL/history/storage persistence,
+  HTTP action, scrolling, app controller or `app.js` change.
+
+The module is inert without its attribute and removable by deleting its
+separate script tag. Chromium regressions cover actual window/container
+movement, direction and threshold boundaries, nested sources, refresh,
+frame coalescing, reconfiguration, stale callbacks, cleanup and nonce CSP.
+[ADR 0006](adr/0006-scroll-observation.md) records the downstream use cases
+and the comparison with CSS/Core.
+
+## Scroll-driven appearance — prefer CSS
+
+For purely visual requirements, keep a header visible with CSS sticky
+positioning and use an optional CSS scroll timeline for decoration. These
+complement the behavioral scroll-state module above; they do not replace
+observable direction, hysteresis or lifecycle-managed signals.
+
+This reader has a persistent heading and a decorative progress line. The
+scroll owner is **the reader container**, not the window or an outer
+scroller. It works without JavaScript. Use unique IDs for each instance:
+
+```html
+<section id="reader-panel" class="reader-panel" tabindex="0" role="region" aria-labelledby="reader-title">
+  <header class="reader-header">
+    <h2 id="reader-title">Preview</h2>
+    <div class="reader-progress" aria-hidden="true"></div>
+  </header>
+  <article class="reader-content">
+    <p>A server-rendered preview remains readable before any JavaScript runs.</p>
+    <p>The heading stays visible while this container scrolls.</p>
+    <p>Use the scrollbar, wheel, touch or keyboard to move through the content.</p>
+    <p>The progress line is decorative; it does not hide navigation or content.</p>
+    <p>Scrolling another container does not change this reader's progress.</p>
+    <p>Scrolling upward reverses the visual progress directly.</p>
+    <p>Returning to the top restores the start of the timeline.</p>
+    <p>No client signal, history entry or stored preference is required.</p>
+  </article>
+</section>
+```
+
+Put these rules in a **same-origin external stylesheet**, such as the
+application's existing `assets/css/app.css`; inline styles conflict with
+this starter's CSP. The snippet is documentation, not a default UI change.
+
+```css
+.reader-panel {
+  max-block-size: 16rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  scroll-timeline: --reader-scroll block;
+}
+.reader-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+}
+.reader-content { padding: 0.5rem; }
+.reader-progress {
+  block-size: 0.25rem;
+  background: var(--primary);
+  transform-origin: left;
+  transform: scaleX(0);
+  visibility: hidden;
+}
+@supports (scroll-timeline: --reader-scroll block) and (animation-timeline: --reader-scroll) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reader-progress {
+      visibility: visible;
+      animation: reader-fill 1ms linear both;
+      animation-timeline: --reader-scroll;
+    }
+    @keyframes reader-fill {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+  }
+}
+```
+
+The named timeline resolves to the reader ancestor, including when readers
+are nested. For a genuine **document-wide** visual timeline, explicitly use
+`animation-timeline: scroll(root block)` instead. Sticky uses the nearest
+ancestor with a scrolling mechanism: accidental `overflow` on an ancestor
+can change its owner. Set an inset and allow enough scrolling content.
+
+Without scroll-timeline support, or with reduced motion, the progress line
+is hidden and the heading stays sticky. Its space is reserved, and the
+heading/content never depend on animation. CSS samples the browser's actual
+position, including restored positions; there is no SSR signal default or
+hydration write to flash a header into the wrong state. Declare
+`animation-timeline` after the `animation` shorthand, which resets it.
+
+This is **position-based appearance**, not a direction/velocity signal or a
+hysteretic hide-on-scroll controller. CSS progress simply reverses on upward
+scroll; it cannot replace a behavioral contract that accumulates movement
+or uses distinct enter/exit thresholds. Do not hide focused controls or make
+essential navigation depend on animation.
+
+For actions at a visible sentinel, use Core's `data-on-intersect`. The
+existing `data-dsx-intersect` supplies viewport visibility booleans when
+that is the actual requirement; it does not expose custom scrolling roots,
+offset or direction. Core can bind `data-on:scroll__passive` to a container
+or `data-on:scroll__window__passive` to the window. A listener alone does not
+provide frame coalescing, initial sampling, hysteresis or pending-work
+cleanup. Do not infer those guarantees from a timing modifier or paste an
+unmanaged `requestAnimationFrame` callback into `data-effect`.
+
+CSS requires no application listeners, scheduled writes or signal ownership
+to clean up after a morph. Nothing automatically synchronizes scrolling to
+the URL, history or storage. See [ADR 0006](adr/0006-scroll-observation.md) for
+the distinction between CSS appearance and the implemented signal bridge.
 
 ## `data-dsx-persist` — explicit local/session storage
 
