@@ -87,6 +87,81 @@ patches can suppress a pending source update. See the
 [decision and alternatives](adr/0003-debounced-signal-state.md) for the
 application-local timer option, lifecycle limits and browser regression.
 
+## Copying public text — use the Clipboard API
+
+Issue #9 does not add a `data-dsx-clipboard` extension: an explicit public
+share URL can use a native button, Core's `data-on:click` and
+`navigator.clipboard.writeText`. No current consumers justify a separate API.
+
+Keep the URL visible and selectable in the server-rendered HTML. The button
+is hidden until Datastar initializes, so the native manual-copy fallback
+also works without JavaScript. Replace the example URL with the server's
+escaped, **public canonical URL**, and give each instance unique IDs.
+
+```html
+<section id="copy-share-url">
+  <label for="public-share-url">Public share URL</label>
+  <input id="public-share-url" type="text" readonly value="https://example.com/docs/">
+  <button id="copy-share-button" type="button" hidden data-attr:hidden="false"
+    data-on:click="
+      (async () => {
+        if (!evt.isTrusted || el.getAttribute('aria-disabled') === 'true') return;
+        const source = document.getElementById('public-share-url');
+        const status = document.getElementById('copy-share-status');
+        const text = source.value;
+        const handler = el.getAttribute('data-on:click');
+        const attempt = el._copyURLAttempt = Symbol();
+        const current = () => el.isConnected && source.isConnected && status.isConnected
+          && el._copyURLAttempt === attempt && source.value === text
+          && el.getAttribute('data-on:click') === handler;
+        const report = message => { if (current()) status.textContent = message; };
+        const failure = 'Copy failed. Select the URL and copy it manually.';
+        try {
+          if (!window.isSecureContext || !navigator.userActivation?.isActive
+            || typeof navigator.clipboard?.writeText !== 'function') throw new Error();
+          el.setAttribute('aria-disabled', 'true');
+          report('Copying...');
+          await navigator.clipboard.writeText(text);
+          report('Copied.');
+        } catch {
+          report(failure);
+        } finally {
+          if (el._copyURLAttempt === attempt) el.removeAttribute('aria-disabled');
+        }
+      })()
+    ">Copy URL</button>
+  <p id="copy-share-status" role="status" aria-live="polite"></p>
+  <p>Select the URL and use your browser's Copy command if the button is unavailable.</p>
+</section>
+```
+
+The native button supports pointer, Enter and Space activation. Copy starts
+directly in the trusted click handler, before any `await`; do not debounce,
+delay, run on initialization or automatically retry clipboard writes.
+HTTPS (or a browser-trusted local development origin), an active user
+gesture and browser permission/policy are required by this recipe. An absent
+API or a rejected write reports failure; success is announced only after
+the write resolves. The live status has no timeout. `aria-disabled` keeps
+keyboard focus on the button while the handler blocks repeat attempts;
+users can still move focus normally while the write is pending.
+
+Only the explicitly identified input's plain string value is copied.
+Never use passwords, credentials, auth tokens, private data, arbitrary HTML,
+the entire page or an implicit `location.href` that may contain sensitive
+query parameters. Keep values in templ-escaped attributes, not interpolated
+into the click expression. This recipe never reads/pastes clipboard data,
+requests read permission or uses deprecated `execCommand('copy')`.
+
+Completion callbacks update only the original connected nodes, with the
+same source value, handler and latest attempt. Removing/replacing the owner
+or reconfiguring its source/handler suppresses stale status. An already
+started browser clipboard write cannot be canceled or undone by a DOM morph;
+render a fresh empty status when changing the source. No extra module,
+global listener, timer, framework or `app.js` change is needed.
+
+See [ADR 0004](adr/0004-user-initiated-clipboard.md) for the alternatives,
+browser evidence and conditions for revisiting an extension.
+
 ## `data-dsx-persist` — explicit local/session storage
 
 Source: `assets/js/extensions/persist.js`. This extension registers with the

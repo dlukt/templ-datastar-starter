@@ -237,7 +237,6 @@ Already present:
   `dsx-intersect`.
 
 Potential extensions have **separate issues**, not mandatory milestones:
-- #9 `dsx-clipboard` — user-initiated copy.
 - #10 `dsx-shortcut` — **discovery first**; Core has window/document keydown.
 - #11 `dsx-scroll` — scroll signals, only for a genuine behavioral need.
 - #12 `dsx-network` — browser connectivity **hint**, not proof of reachability.
@@ -249,6 +248,9 @@ Evaluated without adding a module:
 - #8 `dsx-debounce` — Core event debounce covers the input/preview case;
   [ADR 0003](docs/adr/0003-debounced-signal-state.md) records alternatives,
   pinned timer/filtering limits and the conditions for revisiting it.
+- #9 `dsx-clipboard` — native selection plus a Core click/Clipboard API
+  recipe covers public share URLs; [ADR 0004](docs/adr/0004-user-initiated-clipboard.md)
+  records the decision, permission/lifecycle boundaries and browser checks.
 
 Do not build features simply because issues exist. Reassess each against
 pinned Datastar Core and native browser capabilities, then decide based on
