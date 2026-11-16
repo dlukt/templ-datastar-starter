@@ -6,7 +6,7 @@ Go and templ baseline for a GitHub template. The server renders a complete home 
 
 ## Prerequisites
 
-Go is the only runtime. The `go` line in `go.mod` is 1.26.0; the pinned toolchain is Go 1.27.3. A newer Go toolchain downloads that version automatically.
+Go is the only runtime. The `go` line in `go.mod` is 1.26.0; the pinned toolchain is Go 1.27.4. A newer Go toolchain downloads that version automatically.
 
 templ is not a separate install. `go.mod` pins `github.com/a-h/templ/cmd/templ` at v0.3.1100, and the Make targets call `go tool templ`.
 
@@ -91,7 +91,7 @@ The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.
 
 | Tool | Pin | Where |
 | --- | --- | --- |
-| Go toolchain | 1.27.3 | `go.mod` `toolchain` |
+| Go toolchain | 1.27.4 | `go.mod` `toolchain` |
 | Go language | 1.26.0 | `go.mod` `go` |
 | templ | v0.3.1100 | `go.mod` `tool` + `require` |
 | shadcn-templ | v2.0.0 | `go.mod` `tool` |
