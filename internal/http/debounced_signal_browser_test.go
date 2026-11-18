@@ -129,7 +129,10 @@ func TestDatastarDebouncedSignalsBrowser(t *testing.T) {
         window.addEventListener('error',e=>{window.__validationErrors.push(e.error?.message||e.message);e.preventDefault();});
         window.__nativeTimeout=window.setTimeout.bind(window); const nativeClear=window.clearTimeout.bind(window);
         window.setTimeout=(callback,delay,...args)=>{
-            if(!new Error().stack.includes('/assets/js/extensions/debounce.js')) return window.__nativeTimeout(callback,delay,...args);
+            // Count the extension's own timers. Core can schedule plugin
+            // registration with the module farther down the call stack.
+            const caller = new Error().stack.split('\n')[2];
+            if(!caller?.includes('/assets/js/extensions/debounce.js:')) return window.__nativeTimeout(callback,delay,...args);
             const record={callback:()=>callback(...args),delay,canceled:false,fired:false};
             if(window.__hold) {record.id=++window.__timerId;window.__held.set(record.id,record);}
             else record.id=window.__nativeTimeout(()=>{record.fired=true;callback(...args);},delay);

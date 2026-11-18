@@ -280,19 +280,75 @@ global listener, timer, framework or `app.js` change is needed.
 See [ADR 0004](adr/0004-user-initiated-clipboard.md) for the alternative designs
 and browser evidence.
 
+## `data-dsx-shortcut` — focus-scoped keyboard expressions
+
+The base layout loads `assets/js/extensions/shortcut.js` as an optional
+module. Remove its script tag if the application does not need it. The module
+installs no default shortcuts. It shares matching, focus and conflict rules
+across interactions like a dashboard timeline and a dismissible preview pane.
+
+```html
+<div data-signals="{timelineWeek: 1, timelineKeys: false}">
+  <label hidden data-attr:hidden="false">
+    <input id="timeline-enable-keys" type="checkbox" data-bind="timelineKeys">
+    Enable timeline keyboard shortcuts
+  </label>
+  <section id="timeline" tabindex="0" aria-label="Timeline"
+    data-attr:aria-describedby="$timelineKeys ? 'timeline-keys' : null"
+    data-dsx-shortcut-scope
+    data-dsx-shortcut:arrow-left="if ($timelineKeys && $timelineWeek > 1) { evt.preventDefault(); $timelineWeek-- }"
+    data-dsx-shortcut:arrow-right="if ($timelineKeys && $timelineWeek < 52) { evt.preventDefault(); $timelineWeek++ }"
+    data-dsx-shortcut:shift-arrow-left="if ($timelineKeys && $timelineWeek > 1) { evt.preventDefault(); $timelineWeek = Math.max(1, $timelineWeek - 4) }"
+    data-dsx-shortcut:shift-arrow-right="if ($timelineKeys && $timelineWeek < 52) { evt.preventDefault(); $timelineWeek = Math.min(52, $timelineWeek + 4) }">
+    <p id="timeline-keys" hidden data-attr:hidden="!$timelineKeys">
+      With focus on the timeline, use Left and Right to move a week. Hold Shift to move four weeks.
+    </p>
+    <button type="button" data-on:click="$timelineWeek = Math.max(1, $timelineWeek - 1)">Previous week</button>
+    <button id="timeline-next" type="button" data-on:click="$timelineWeek = Math.min(52, $timelineWeek + 1)">Next week</button>
+    <p>Week <output id="timeline-week" data-text="$timelineWeek">1</output></p>
+  </section>
+</div>
+```
+
+- Put `data-dsx-shortcut-scope` and one `data-dsx-shortcut:<combination>`
+  attribute per binding on the same element. Supported combinations are
+  `escape`, `arrow-up`, `arrow-down`, `arrow-left`, `arrow-right` and the four
+  arrow combinations prefixed with `shift-`. Match `KeyboardEvent.key` and the
+  Shift flag exactly. Other combinations, including printable keys, function
+  keys, Shift+Escape, Ctrl/Meta/Alt chords and Datastar `__` modifiers, are
+  inactive. `html` and `body` cannot own a shortcut.
+- The focused element must be the scope or an eligible descendant. A child
+  handler can take priority by preventing default or stopping propagation.
+  Only the nearest marked scope can act. Mark a nested scope to keep its keys
+  local even when it has no matching binding.
+- Inputs, editable content, native controls, common ARIA widgets and
+  `data-shortcuts-ignore` regions keep their keys. Use `data-shortcuts-ignore`
+  for custom keyboard widgets and closed shadow hosts. Exposed shadow-root
+  events, text selections, repeats, AltGraph, IME composition (including
+  key code 229), fullscreen and open native dialogs/popovers also take
+  precedence.
+- The attribute value is a trusted Datastar expression with access to `el`,
+  `evt`, signals and actions. Call `evt.preventDefault()` only inside the
+  branch that acts. The extension does not cancel default behavior or stop
+  propagation on its own. Keep normal controls available, label shortcuts,
+  and offer a way to disable them. To remap, render a different supported
+  attribute and update the visible instructions.
+- Each binding has a local listener. Datastar removes it when the binding
+  changes or its owner is removed. Adding, removing or changing a binding in
+  an SSE morph updates the keys without keeping an old listener.
+
+See [ADR 0005](adr/0005-scoped-keyboard-shortcuts.md) for the decision and
+Chromium coverage.
+
 ## Scoped keyboard shortcuts — use native controls and Core
 
 Core v1.0.4 supports `data-on:keydown`, `data-on:keydown__window` and
-`data-on:keydown__document`. These are useful building blocks for local
-expressions/actions. They do not decide whether downstream applications
-benefit from reusable key matching, editing guards and conflict/lifecycle
-management. The earlier demo-based rejection of `data-dsx-shortcut` is
-withdrawn (see ADR 0005). Preserve native and UI-kit keyboard behavior.
+`data-on:keydown__document`. Use native controls for their standard keyboard
+behavior and a local Core expression for a one-off interaction.
 
 This optional example adds **only unmodified Escape**, only when the user
 enables it and focus is inside an open Preview disclosure. Its summary
 remains the native way to open/close it, including without JavaScript.
-There is no default global shortcut or new combination-string syntax.
 Use unique IDs for each instance.
 
 ```html

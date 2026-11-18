@@ -33,6 +33,7 @@ templ Base(title string, description string, canonical string, theme string) {
 			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/scroll.js"></script>
 			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/debounce.js"></script>
 			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/clipboard.js"></script>
+			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/shortcut.js"></script>
 			@components.Scripts()
 			<script defer nonce={ templ.GetNonce(ctx) } src="/assets/js/app.js"></script>
 		</body>

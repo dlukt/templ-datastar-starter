@@ -1,44 +1,47 @@
-# ADR 0005: Keyboard shortcuts — reassess reusable downstream behavior
+# ADR 0005 — Focus-scoped keyboard shortcuts
 
-Status: previous rejection withdrawn; implementation decision requires reassessment for [issue #10](https://github.com/dlukt/templ-datastar-starter/issues/10).
+**Status** Accepted for [issue #10](https://github.com/dlukt/templ-datastar-starter/issues/10).
 
-## Scope correction
+## Options
 
-The template supports applications beyond its example pages. A local Escape
-recipe and the absence of application-wide bindings in the demo do not settle
-whether downstream command palettes, editors, dashboards and navigation
-workflows benefit from shared shortcut handling. The earlier rejection based
-on demo requirements is withdrawn.
+| Approach | Use and trade-off |
+| --- | --- |
+| Native and UI-kit controls | Keep their established keys and focus behavior. A disclosure, dialog or menu already supplies its own keyboard interaction. |
+| Datastar Core keydown expressions | Element, document and window listeners already invoke actions and clean up on morphs. An isolated interaction can keep its guards inline, as in the [Escape recipe](../extensions.md#scoped-keyboard-shortcuts--use-native-controls-and-core). |
+| Application-local keyboard handling | A fit for an editor or command palette with its own keymap, focus model and conflict rules. |
+| Optional `data-dsx-shortcut` | Reuses key matching, editability and composition guards, nested scope priority and listener cleanup. Applications supply the action and user preference. |
 
-## Confirmed building blocks and limits
+## Decision
 
-Core v1.0.4 provides element, window and document keydown expressions and
-listener cleanup. Native controls and the existing UI kit should retain
-their standard keyboard behavior. The [local recipe](../extensions.md#scoped-keyboard-shortcuts--use-native-controls-and-core)
-shows opt-in Escape dismissal with editing/composition guards, modifier
-matching, nested/child priority and native popup precedence.
+Use the [optional attribute](../extensions.md#data-dsx-shortcut--focus-scoped-keyboard-expressions)
+for repeated shortcuts in focused downstream workspaces. A dashboard timeline
+can move one or four weeks with arrow combinations. An inspection pane can
+use Escape to dismiss its preview while focus stays in that pane. An app that
+hosts both can nest their scopes and remap or disable each independently.
+With Core alone, every binding repeats the guards and needs to coordinate
+which region owns the key.
 
-Core event targets do not themselves provide reusable configurable chord
-matching, common editor/IME exclusions, scope arbitration or remapping.
-Repeating those policies across downstream applications is a legitimate
-reason to evaluate a focused extension, without requiring the demo to use it.
-A global shortcut framework is not implied by an optional local attribute.
+A scope listens for bubbling keydown events from its focused element or a
+focused descendant. A child handler that cancels the event gets priority,
+followed by the nearest marked scope. Native dialogs and popovers retain
+priority even with focus on an invoker outside the popup. The expression
+chooses whether to cancel default behavior after the match passes the guards.
+Datastar owns listener teardown when attributes or elements change.
 
-## Next decision
+The module starts with no bindings and restricts the combinations to Escape
+and arrows with or without Shift. Applications document their chosen keys,
+keep the regular controls accessible and let users disable or remap bindings.
+Browser, OS and assistive technology commands vary, so scope and a key
+allowlist work together with the user's preference.
 
-Compare native controls, explicit Core expressions, application-local
-listeners and a reusable scoped helper against those downstream workflows.
-Define combination/modifier syntax, focus scope and conflict priority before
-implementation. Preserve editor/IME guards, native dialog/popover priority,
-conditional default prevention, opt-out/remapping and teardown on morphs.
-No chord can be promised universally free of browser/OS/AT conflicts; do not
-install reserved commands by default. This ADR does not claim an extension
-has been implemented or that the issue is resolved.
+## Evidence
 
-## Existing evidence
+`TestDatastarShortcutBrowser` exercises the Core recipe and the documented
+extension in Chromium under the real layout's nonce CSP. The tests cover
+focus, modifier and composition guards, editor and popup priority, nested
+scope conflicts, conditional default prevention and listener cleanup after
+Datastar server morphs. The Core recipe also covers native activation with
+JavaScript disabled.
 
-`TestDatastarShortcutBrowser` checks the local recipe's focus, native controls,
-modifier/IME/editing guards, conflicts, Core window/document cleanup, real
-morphs, no-JS and nonce CSP. It does not prove a reusable shortcut API.
-References: pinned [Core event handling](https://github.com/starfederation/datastar/blob/v1.0.4/library/src/plugins/attributes/on.ts)
+See the [pinned Core event handler](https://github.com/starfederation/datastar/blob/v1.0.4/library/src/plugins/attributes/on.ts)
 and [WAI keyboard-interface guidance](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/).

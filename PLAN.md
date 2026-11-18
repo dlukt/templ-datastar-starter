@@ -242,16 +242,14 @@ Already present:
   threshold hysteresis and morph-safe cleanup. See [ADR 0006](docs/adr/0006-scroll-observation.md).
 - #9 `dsx-clipboard` — user-initiated copy of explicit public text, with shared
   feedback and morph-safe cleanup. See [ADR 0004](docs/adr/0004-user-initiated-clipboard.md).
+- #10 `dsx-shortcut` — focus-scoped Datastar keyboard expressions with explicit
+  key matching and shared editing, conflict and cleanup behavior.
+  See [ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md).
 
 Potential extensions have **separate issues**, not mandatory milestones:
 - #12 `dsx-network` — browser connectivity **hint**, not proof of reachability.
 - #13 `dsx-resize` — ResizeObserver-based element size signal, if CSS
   container queries do not suffice.
-
-Reassess prior discovery conclusions against downstream applications:
-- #10 `dsx-shortcut` — application-wide scopes, configurable combinations and
-  conflict/editing guards need evaluation beyond one local Escape example.
-  See [ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md).
 
 A template capability does not need a consumer in the bundled demo. Assess
 realistic applications generated from this template, Core/native alternatives

@@ -62,6 +62,7 @@ func TestHomeDocument(t *testing.T) {
 		`src="/assets/js/extensions/scroll.js"`,
 		`src="/assets/js/extensions/debounce.js"`,
 		`src="/assets/js/extensions/clipboard.js"`,
+		`src="/assets/js/extensions/shortcut.js"`,
 		`id="csp-probe"`,
 		`id="main"`,
 		"<h1>templ + Datastar starter</h1>",
@@ -104,6 +105,7 @@ func TestLocalAssetsMatchRepoFiles(t *testing.T) {
 		{path: "/assets/js/extensions/scroll.js", repo: "assets/js/extensions/scroll.js", contentType: "text/javascript"},
 		{path: "/assets/js/extensions/debounce.js", repo: "assets/js/extensions/debounce.js", contentType: "text/javascript"},
 		{path: "/assets/js/extensions/clipboard.js", repo: "assets/js/extensions/clipboard.js", contentType: "text/javascript"},
+		{path: "/assets/js/extensions/shortcut.js", repo: "assets/js/extensions/shortcut.js", contentType: "text/javascript"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			want, err := os.ReadFile(filepath.Join(moduleRoot(t), tc.repo))
