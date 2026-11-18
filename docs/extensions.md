@@ -884,3 +884,38 @@ The Chromium regression exercises offscreen state, `__margin` preloading,
 entry, exit, `__once` latching, cleanup, and strict nonce CSP compatibility.
 `data-dsx-intersect` is inert unless opted into by markup and can be
 removed from the base layout entirely.
+
+## `data-dsx-network` — browser connectivity hint
+
+The base layout loads `assets/js/extensions/network.js` as a separate local
+module under the existing nonce CSP. To opt in, declare a writable boolean
+and bind it on an element.
+
+```html
+<section data-signals__ifmissing="{ui: {browserOnline: true}}">
+  <p data-dsx-network="ui.browserOnline" role="status"
+     data-text="$ui.browserOnline ? '' : 'Your browser appears to be offline.'"></p>
+</section>
+```
+
+- Use one attribute per document. Any number of components can read the
+  signal. The value is a predeclared dotted signal path up to 128 characters.
+  Segments start with an ASCII letter and may contain letters, digits,
+  underscores, or hyphens. Reserved prototype segments and `datastar` are
+  excluded. Invalid bindings and additional owners are ignored.
+- The owner subscribes to window `online` and `offline` events and reads
+  `navigator.onLine` at startup and on each event. It writes only when the
+  boolean signal differs from that value. Reserve the signal for this binding
+  and keep it out of server patches and other extensions' outputs.
+- The example starts with an empty status. That SSR default also works without
+  JavaScript or a boolean `navigator.onLine` value. When Datastar removes or
+  reconfigures the attribute, the listeners are released and the signal
+  retains its last value until a new owner takes a fresh reading.
+
+The browser can report online when the server, internet, or a particular
+endpoint is unreachable. Use the hint for status messaging and let actual
+request results drive error handling and correctness decisions. Authorization
+and security decisions belong on the server. The module uses only browser
+events and Datastar signals, with no requests, polling, storage, or URL and
+history updates. Chromium tests cover the recipe under nonce CSP, including
+initial sampling, event delivery, missing API support, and owner cleanup.

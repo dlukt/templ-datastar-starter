@@ -43,13 +43,14 @@ func TestActivitiesDocument(t *testing.T) {
 		`src="/assets/js/app.js"`,
 		`src="/assets/js/extensions/clipboard.js"`,
 		`src="/assets/js/extensions/shortcut.js"`,
+		`src="/assets/js/extensions/network.js"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("list HTML missing %q", want)
 		}
 	}
-	if strings.Count(body, "<script") != 12 || !strings.Contains(body, `src="/assets/js/shadcn-templ-`) || !strings.Contains(body, `src="/assets/js/datastar.js"`) || !strings.Contains(body, `src="/assets/js/extensions/scroll.js"`) || !strings.Contains(body, `src="/assets/js/extensions/debounce.js"`) || strings.Contains(body, "<script>") {
-		t.Fatalf("script tags = %d, want Datastar, nine extensions, app and UI behavior bundles", strings.Count(body, "<script"))
+	if strings.Count(body, "<script") != 13 || !strings.Contains(body, `src="/assets/js/shadcn-templ-`) || !strings.Contains(body, `src="/assets/js/datastar.js"`) || !strings.Contains(body, `src="/assets/js/extensions/scroll.js"`) || !strings.Contains(body, `src="/assets/js/extensions/debounce.js"`) || strings.Contains(body, "<script>") {
+		t.Fatalf("script tags = %d, want Datastar, ten extensions, app and UI behavior bundles", strings.Count(body, "<script"))
 	}
 	for _, banned := range []string{"data-query-string", "data-replace-url", "jsdelivr", "unpkg.com", "<script>alert", "unsafe-eval"} {
 		if strings.Contains(strings.ToLower(body), banned) {

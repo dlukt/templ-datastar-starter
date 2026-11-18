@@ -85,7 +85,7 @@ make build
 ADDR=:8080 BASE_URL=https://example.com ./bin/server
 ```
 
-The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, `assets/js/extensions/query.js`, `assets/js/extensions/navigate.js`, `assets/js/extensions/persist.js`, `assets/js/extensions/media.js`, `assets/js/extensions/intersect.js`, `assets/js/extensions/scroll.js`, `assets/js/extensions/debounce.js`, `assets/js/extensions/clipboard.js`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
+The binary embeds `assets/css/tokens.css`, `assets/css/ui.css`, `assets/css/app.css`, `assets/js/app.js`, `assets/js/datastar.js`, the modules under `assets/js/extensions/`, and the hashed `assets/js/shadcn-templ-*.js` behavior bundle. Changing those files requires a rebuild. There is no asset hash on the stylesheets or on `datastar.js`, so static responses use a short `Cache-Control` (`max-age=300`). `assets/css/ui.css` is utilities only. It does not include Tailwind Preflight, so existing headings, paragraphs, and links keep their browser styles. `assets/css/tailwind.css` is the Tailwind entry. It is not served. `assets/css/tw-animate.css` is the vendored animation source, also not served.
 
 ## Tool pinning
 
@@ -164,6 +164,11 @@ expressions within an explicit focus scope. It leaves native controls,
 editors and open native dialogs/popovers in charge of their keys. See the
 [shortcut contract and Core recipe](docs/extensions.md#data-dsx-shortcut--focus-scoped-keyboard-expressions)
 and [ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md).
+
+The optional `data-dsx-network` module mirrors the browser's online/offline
+hint to a predeclared boolean. Applications can use it to say that the browser
+appears offline. Actual requests determine server and endpoint reachability.
+See the [offline notice recipe](docs/extensions.md#data-dsx-network--browser-connectivity-hint).
 
 ## Security notes for this milestone
 
