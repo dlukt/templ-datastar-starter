@@ -155,12 +155,61 @@ patches can suppress a pending source update. See the
 [decision and alternatives](adr/0003-debounced-signal-state.md) for the
 source-observing module, lifecycle limits and browser regressions.
 
+## `data-dsx-clipboard` — copy explicit public text
+
+The base layout loads `assets/js/extensions/clipboard.js` as an optional ES
+module. Use it for copy buttons that need the same feedback and lifecycle
+behavior, such as a public share URL and a multiline snippet generated from
+public inputs. Each button names the source and its own live status by ID.
+
+```html
+<section id="copy-share-url">
+  <label for="public-share-url">Public share URL</label>
+  <input id="public-share-url" type="url" readonly value="https://example.com/docs/">
+  <button id="copy-share-button" type="button" hidden
+    data-dsx-clipboard="public-share-url -> copy-share-status">Copy URL</button>
+  <p id="copy-share-status" role="status" aria-live="polite"></p>
+</section>
+<section id="copy-public-example">
+  <label for="public-example">Example Go code</label>
+  <textarea id="public-example" readonly>fmt.Println("hello")
+fmt.Println("world")</textarea>
+  <button id="copy-example-button" type="button" hidden
+    data-dsx-clipboard="public-example -> copy-example-status">Copy example</button>
+  <p id="copy-example-status" role="status" aria-live="polite"></p>
+</section>
+```
+
+- Render a `button type="button"` with `hidden`, a visible read-only `input`
+  (`type="text"` or `type="url"`) or `textarea`, and an empty, dedicated
+  `role="status"` element together. IDs are unique in the document and use
+  letters, digits, underscores or hyphens. The module reveals a configured
+  button. The server-rendered field stays selectable for native manual copy.
+  Render public values with normal templ escaping.
+- The module copies only the named control's plain-text `.value`. Select a
+  public canonical URL or public text explicitly. Keep private data, passwords,
+  auth tokens and raw HTML out of copy sources. The module never reads the
+  clipboard or listens for paste, and it writes only on trusted pointer or
+  keyboard activation with active user activation in a secure context.
+- The live region reports `Copying...` while the write is pending, `Copied.`
+  when it resolves, and a manual-copy instruction if the browser refuses the
+  write or the API is unavailable. `aria-disabled` keeps the button focusable
+  while the handler ignores repeated activation during the same write.
+- Keep the source and status dedicated to the button and render an empty live
+  region when the server changes the source. Removing the button or its
+  binding disposes its click listener and button observer. A pending result is
+  discarded if a morph replaces its source/status or changes the source value
+  or binding. An already-started clipboard write can still finish in the browser.
+- The extension attaches its click listener and observer to each configured
+  button. Remove its module script to use manual copy or the Core recipe below.
+  It loads as a standalone ES module under the existing nonce CSP. See
+  [ADR 0004](adr/0004-user-initiated-clipboard.md) for the decision and test coverage.
+
 ## Copying public text — use the Clipboard API
 
-A public share URL can use a native button, Core's `data-on:click` and
-`navigator.clipboard.writeText`. This is one valid local recipe, not a reason
-to reject reusable copy behavior for downstream applications. The earlier
-demo-based rejection of `data-dsx-clipboard` is withdrawn (see ADR 0004).
+A one-off public share URL can use a native button, Core's `data-on:click`
+and `navigator.clipboard.writeText`. Keep the local recipe when the page
+needs its own copy behavior or does not load the optional extension.
 
 Keep the URL visible and selectable in the server-rendered HTML. The button
 is hidden until Datastar initializes, so the native manual-copy fallback
@@ -228,8 +277,8 @@ started browser clipboard write cannot be canceled or undone by a DOM morph;
 render a fresh empty status when changing the source. No extra module,
 global listener, timer, framework or `app.js` change is needed.
 
-See [ADR 0004](adr/0004-user-initiated-clipboard.md) for the alternatives,
-browser evidence and conditions for revisiting an extension.
+See [ADR 0004](adr/0004-user-initiated-clipboard.md) for the alternative designs
+and browser evidence.
 
 ## Scoped keyboard shortcuts — use native controls and Core
 

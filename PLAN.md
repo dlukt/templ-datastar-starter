@@ -240,6 +240,8 @@ Already present:
 - #11 `dsx-scroll` — opt-in window/container scroll state for downstream
   application behavior, including frame coalescing, direction deadband,
   threshold hysteresis and morph-safe cleanup. See [ADR 0006](docs/adr/0006-scroll-observation.md).
+- #9 `dsx-clipboard` — user-initiated copy of explicit public text, with shared
+  feedback and morph-safe cleanup. See [ADR 0004](docs/adr/0004-user-initiated-clipboard.md).
 
 Potential extensions have **separate issues**, not mandatory milestones:
 - #12 `dsx-network` — browser connectivity **hint**, not proof of reachability.
@@ -247,16 +249,14 @@ Potential extensions have **separate issues**, not mandatory milestones:
   container queries do not suffice.
 
 Reassess prior discovery conclusions against downstream applications:
-- #9 `dsx-clipboard` — repeated accessible copy interactions can benefit from
-  shared source/status/concurrency handling beyond one local URL button.
 - #10 `dsx-shortcut` — application-wide scopes, configurable combinations and
   conflict/editing guards need evaluation beyond one local Escape example.
+  See [ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md).
 
-The earlier demo-based rejections in ADRs 0004–0005 are withdrawn. A template
-capability does not need a consumer in the bundled demo. Assess realistic
-applications generated from this template, Core/native alternatives and the
-value of shared lifecycle/accessibility behavior. The demo must not define
-the template's product boundary.
+A template capability does not need a consumer in the bundled demo. Assess
+realistic applications generated from this template, Core/native alternatives
+and the value of shared lifecycle/accessibility behavior. The demo must not
+define the template's product boundary.
 
 ## 6. Security and API boundaries to retain
 

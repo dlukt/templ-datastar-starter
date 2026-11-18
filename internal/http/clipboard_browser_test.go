@@ -17,10 +17,20 @@ import (
 	"github.com/dlukt/templ-datastar-starter/internal/views/layouts"
 )
 
-// Test the documented click expression itself under the real base layout/CSP.
-// Real clipboard permission tests are separate from controlled async lifecycle
-// tests; the recipe never reads clipboard data or requests read permission.
+// Test both documented approaches under the real base layout and CSP.
+// Actual clipboard permissions and controlled pending writes cover distinct cases.
 func TestDatastarClipboardBrowser(t *testing.T) {
+	t.Run("Core", func(t *testing.T) {
+		testClipboardBrowser(t, "## Copying public text — use the Clipboard API",
+			"Copy failed. Select the URL and copy it manually.", false)
+	})
+	t.Run("Extension", func(t *testing.T) {
+		testClipboardBrowser(t, "## `data-dsx-clipboard` — copy explicit public text",
+			"Copy failed. Select the text and copy it manually.", true)
+	})
+}
+
+func testClipboardBrowser(t *testing.T, heading, failure string, extension bool) {
 	chrome := findChrome(t)
 	if chrome == "" {
 		t.Skip("Chromium is unavailable; set CHROME to run the clipboard regression")
@@ -29,7 +39,7 @@ func TestDatastarClipboardBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, section, ok := strings.Cut(string(doc), "## Copying public text — use the Clipboard API")
+	_, section, ok := strings.Cut(string(doc), heading)
 	if !ok {
 		t.Fatal("missing documented clipboard recipe")
 	}
@@ -161,14 +171,18 @@ func TestDatastarClipboardBrowser(t *testing.T) {
 		wait(fmt.Sprintf(`location.pathname + location.search === %q && document.getElementById('csp-probe')?.textContent === '1' && document.getElementById('copy-share-button')?.hidden === false`, path))
 		call("Page.bringToFront", map[string]any{})
 	}
-	press := func(key, code string, vk int, text string) {
+	pressButton := func(id, key, code string, vk int, text string) {
 		t.Helper()
-		if err := pressFocus(ctx, browser, session, "copy-share-button"); err != nil {
+		if err := pressFocus(ctx, browser, session, id); err != nil {
 			t.Fatal(err)
 		}
 		if err := pressKey(ctx, browser, session, key, code, vk, text); err != nil {
 			t.Fatal(err)
 		}
+	}
+	press := func(key, code string, vk int, text string) {
+		t.Helper()
+		pressButton("copy-share-button", key, code, vk, text)
 	}
 	checkCSP := func() {
 		t.Helper()
@@ -197,6 +211,25 @@ func TestDatastarClipboardBrowser(t *testing.T) {
 	assert(`document.activeElement.id === 'copy-share-button'`)
 	run(`(async () => { if (await navigator.clipboard.readText() !== 'https://example.com/docs/') throw new Error('clipboard text differs from explicit public source'); })()`)
 	checkCSP()
+	if extension {
+		wait(`document.getElementById('copy-example-button').hidden === false`)
+		assert(`document.getElementById('copy-example-status').textContent === ''`)
+		pressButton("copy-example-button", " ", "Space", 32, " ")
+		wait(`document.getElementById('copy-example-status').textContent === 'Copied.'`)
+		run(`(async () => {
+			const text = await navigator.clipboard.readText();
+			if (text !== 'fmt.Println("hello")\nfmt.Println("world")') throw new Error('clipboard lost multiline text');
+		})()`)
+		run(`document.getElementById('public-share-url').type = 'password'`)
+		press("Enter", "Enter", 13, "\r")
+		wait(`document.getElementById('copy-share-status').textContent === ` + fmt.Sprintf("%q", failure))
+		run(`(async () => {
+			if (await navigator.clipboard.readText() !== document.getElementById('public-example').value)
+				throw new Error('the password field overwrote the clipboard');
+		})()`)
+		checkCSP()
+		load()
+	}
 
 	// Denial is a real browser permission override, not a rejected API mock.
 	for _, unsanitized := range []bool{false, true} {
@@ -208,7 +241,7 @@ func TestDatastarClipboardBrowser(t *testing.T) {
 		}
 	}
 	press(" ", "Space", 32, " ")
-	wait(`document.getElementById('copy-share-status').textContent === 'Copy failed. Select the URL and copy it manually.' && !document.getElementById('copy-share-button').hasAttribute('aria-disabled')`)
+	wait(`document.getElementById('copy-share-status').textContent === ` + fmt.Sprintf("%q", failure) + ` && !document.getElementById('copy-share-button').hasAttribute('aria-disabled')`)
 	checkCSP()
 
 	// Unavailable APIs and insecure contexts use the same manual-copy status.
@@ -258,6 +291,21 @@ func TestDatastarClipboardBrowser(t *testing.T) {
 	run(`(async () => { window.__finishCopy(); await Promise.resolve(); await Promise.resolve(); })()`)
 	assert(`document.getElementById('copy-share-status').textContent === '' && !document.getElementById('copy-share-button').hasAttribute('aria-disabled')`)
 	checkCSP()
+	if extension {
+		assert(`!window.__sameButton.hidden`)
+		installPendingWrite()
+		run(`document.getElementById('copy-share-button').removeAttribute('data-dsx-clipboard')`)
+		wait(`document.getElementById('copy-share-button').hidden && !document.getElementById('copy-share-button').hasAttribute('aria-disabled')`)
+		run(`(async () => { window.__finishCopy(); await Promise.resolve(); })()`)
+		assert(`document.getElementById('copy-share-status').textContent === ''`)
+		run(`document.getElementById('copy-share-button').setAttribute('data-dsx-clipboard', 'public-share-url -> copy-share-status')`)
+		wait(`!document.getElementById('copy-share-button').hidden`)
+		press("Enter", "Enter", 13, "\r")
+		assert(`window.__copyCalls === 2`)
+		run(`window.__finishCopy()`)
+		wait(`document.getElementById('copy-share-status').textContent === 'Copied.'`)
+		checkCSP()
+	}
 
 	// No-JS clients retain a visible, focusable, selectable readonly value;
 	// the optional copy button stays hidden rather than becoming a dead UI.
@@ -267,4 +315,9 @@ func TestDatastarClipboardBrowser(t *testing.T) {
 	assert(`document.getElementById('copy-share-button').hidden && document.getElementById('csp-probe').textContent !== '1'`)
 	run(`const source = document.getElementById('public-share-url'); source.focus(); source.select()`)
 	assert(`document.activeElement.id === 'public-share-url' && document.activeElement.readOnly && document.activeElement.value === 'https://example.com/docs/' && document.activeElement.selectionStart === 0 && document.activeElement.selectionEnd === document.activeElement.value.length`)
+	if extension {
+		assert(`document.getElementById('copy-example-button').hidden`)
+		run(`const example = document.getElementById('public-example'); example.focus(); example.select()`)
+		assert(`document.activeElement.id === 'public-example' && document.activeElement.readOnly && document.activeElement.selectionStart === 0 && document.activeElement.selectionEnd === document.activeElement.value.length`)
+	}
 }
