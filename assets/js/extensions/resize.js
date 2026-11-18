@@ -4,7 +4,7 @@ import { attribute, getPath, mergePaths } from "../datastar.js";
 const fields = new Map([["width", "number"], ["height", "number"], ["compact", "boolean"]]);
 const pathSegment = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const reserved = new Set(["__proto__", "prototype", "constructor", "datastar"]);
-const owners = new Set();
+const owners = new Map();
 const elements = new WeakMap();
 
 function validValue(type, value) {
@@ -35,9 +35,12 @@ function config(value, mods) {
     if (!validValue(type, getPath(path))) {
       throw new Error("dsx-resize requires a predeclared " + type + " signal: " + path);
     }
-    if (owners.has(path) || bindings.some((binding) => binding.path === path)) {
+    const previous = owners.get(path);
+    if (previous?.el.isConnected || bindings.some((binding) => binding.path === path)) {
       throw new Error("dsx-resize requires one owner per output signal: " + path);
     }
+    // Core may initialize a morph replacement before cleaning up its disconnected predecessor.
+    previous?.dispose();
     seen.add(field);
     bindings.push({ field, path, type });
   }
@@ -115,7 +118,8 @@ attribute({
       observer.disconnect();
       throw error;
     }
-    for (const { path } of bindings) owners.add(path);
+    const owner = { el, dispose };
+    for (const { path } of bindings) owners.set(path, owner);
     elements.set(el, dispose);
     return dispose;
   },

@@ -40,7 +40,8 @@ func TestDatastarResizeBrowser(t *testing.T) {
 			<div data-signals="{feedbackWidth: 0, feedbackCompact: false, spareCompact: false}">
 				<div id="feedback" data-dsx-resize="width=feedbackWidth;compact=feedbackCompact" data-class:expanded="$feedbackCompact"></div>
 			</div>
-			<button id="morph-chart" data-on:click="@get('/morph-chart')">Reconfigure chart pane</button>`)
+			<button id="morph-chart" data-on:click="@get('/morph-chart')">Reconfigure chart pane</button>
+			<button id="replace-chart" data-on:click="@get('/morph-chart?replace=1')">Replace chart pane</button>`)
 		if err := layouts.Base("Chart", "Resize fixture", "http://example.com/", "").Render(
 			templ.WithChildren(r.Context(), children), w); err != nil {
 			t.Errorf("render resize fixture: %v", err)
@@ -65,6 +66,9 @@ func TestDatastarResizeBrowser(t *testing.T) {
 			`)
 		case "/morph-chart":
 			patch := templ.Raw(`<div id="chart-pane" class="band" data-dsx-resize__enter.345__exit.365="width=chart.width;height=chart.height;compact=chart.compact"><div id="chart-plot"></div></div>`)
+			if r.URL.Query().Has("replace") {
+				patch = templ.Raw(`<section id="chart-pane" class="wide" data-dsx-resize__enter.345__exit.365="width=chart.width;height=chart.height;compact=chart.compact"><div id="chart-plot"></div></section>`)
+			}
 			if err := datastar.WritePatch(w, r, http.StatusOK, "chart-pane", patch); err != nil {
 				t.Errorf("write resize morph: %v", err)
 			}
@@ -159,7 +163,12 @@ func TestDatastarResizeBrowser(t *testing.T) {
 		t.Helper()
 		var passed bool
 		if err := browser.evalInto(ctx, session, expression, &passed); err != nil || !passed {
-			t.Fatalf("assertion failed: %s (%v)", expression, err)
+			var state string
+			_ = browser.evalInto(ctx, session, `JSON.stringify({
+				errors: window.resizeTest?.errors, frames: window.resizeTest?.frames.size,
+				observers: window.resizeTest?.observers.map(({target, disconnected}) => [target.tagName, target.id, disconnected])
+			})`, &state)
+			t.Fatalf("assertion failed: %s (%v); resize state: %s", expression, err, state)
 		}
 	}
 	call("Page.enable", nil)
@@ -266,15 +275,30 @@ func TestDatastarResizeBrowser(t *testing.T) {
 			{ target: resizeTest.owner, contentRect: { width: 17, height: 17 } }
 		]); resizeTest.tick()`)
 	assert(`signal('chart.width') === 340 && resizeTest.patches.length === 0`)
-	run(`resizeTest.hold = true; resizeTest.owner.className = 'wide'`)
+
+	// A tag change adds a new owner before Core processes removal of the old one.
+	run(`resizeTest.hold = true; resizeTest.owner.className = 'exit'`)
+	wait(`resizeTest.frames.size === 1`)
+	run(`resizeTest.oldFrame = [...resizeTest.frames.values()][0]; resizeTest.hold = false;
+		document.getElementById('replace-chart').click()`)
+	wait(`document.getElementById('chart-pane')?.tagName === 'SECTION'`)
+	assert(`!resizeTest.owner.isConnected && resizeTest.errors.length === 0 &&
+		resizeTest.frames.size === 0 && resizeTest.observers.filter(record => record.target === resizeTest.owner).every(record => record.disconnected)`)
+	wait(`signal('chart.width') === 410 && signal('chart.compact') === false`)
+	run(`resizeTest.oldFrame(); resizeTest.owner = document.getElementById('chart-pane'); resizeTest.tick()`)
+	assert(`signal('chart.width') === 410 &&
+		resizeTest.observers.filter(record => record.target === resizeTest.owner && !record.disconnected).length === 1`)
+
+	run(`resizeTest.hold = true; resizeTest.owner.className = 'band'`)
 	wait(`resizeTest.frames.size === 1`)
 	run(`resizeTest.oldFrame = [...resizeTest.frames.values()][0]; resizeTest.owner.remove()`)
 	wait(`resizeTest.frames.size === 0 && resizeTest.observers.filter(record => record.target === resizeTest.owner).every(record => record.disconnected)`)
 	run(`resizeTest.oldFrame(); resizeTest.hold = false;
 		const replacement = resizeTest.owner.cloneNode(true); document.body.append(replacement)`)
-	wait(`signal('chart.width') === 410 && signal('chart.compact') === false`)
+	wait(`signal('chart.width') === 340 && signal('chart.compact') === true`)
 	assert(`resizeTest.errors.length === 0`)
 
+	run(`resizeTest.observerCount = resizeTest.observers.length`)
 	for i, binding := range []struct{ attribute, value string }{
 		{"data-dsx-resize", "width=chart.width"},
 		{"data-dsx-resize", "height=chart.compact"},
@@ -289,7 +313,8 @@ func TestDatastarResizeBrowser(t *testing.T) {
 		}`, binding.attribute, binding.value))
 		wait(fmt.Sprintf(`resizeTest.errors.length === %d`, i+1))
 	}
-	assert(`resizeTest.errors.every(error => error.includes('dsx-resize')) && resizeTest.observers.length === 4`)
+	assert(`resizeTest.errors.every(error => error.includes('dsx-resize')) &&
+		resizeTest.observers.length === resizeTest.observerCount`)
 
 	navigate("/resize?unavailable")
 	assert(`signal('chart.width') === 160 && signal('chart.height') === 0 && signal('chart.compact') === false &&
