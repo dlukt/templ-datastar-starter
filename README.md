@@ -159,8 +159,11 @@ server-rendered source stays selectable for manual copy. See the
 [copy contract](docs/extensions.md#data-dsx-clipboard--copy-explicit-public-text)
 and [ADR 0004](docs/adr/0004-user-initiated-clipboard.md).
 
-The keyboard Core recipe and its follow-up decision are documented in
-[ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md).
+The optional `data-dsx-shortcut` module binds a small set of keys to Datastar
+expressions within an explicit focus scope. It leaves native controls,
+editors and open native dialogs/popovers in charge of their keys. See the
+[shortcut contract and Core recipe](docs/extensions.md#data-dsx-shortcut--focus-scoped-keyboard-expressions)
+and [ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md).
 
 ## Security notes for this milestone
 
