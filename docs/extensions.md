@@ -919,3 +919,59 @@ and security decisions belong on the server. The module uses only browser
 events and Datastar signals, with no requests, polling, storage, or URL and
 history updates. Chromium tests cover the recipe under nonce CSP, including
 initial sampling, event delivery, missing API support, and owner cleanup.
+
+## `data-dsx-resize` — element size signals
+
+Use CSS container queries for visual changes such as stacking a legend. A
+time-series chart in a draggable split pane also needs to decide how many
+samples to render when the pane resizes. The chart can use one sample per
+eight pixels of plot width even when the viewport stays the same size.
+This recipe exposes the sample budget to the chart's renderer and supplies
+a usable 20-sample default in the server-rendered HTML.
+
+```html
+<section data-signals__ifmissing="{chart: {width: 160, height: 0, compact: false}}">
+  <div id="chart-pane" data-dsx-resize__enter.320__exit.360="width=chart.width;height=chart.height;compact=chart.compact">
+    <div id="chart-plot"></div>
+  </div>
+  <p data-computed:sample-budget="Math.max(1, Math.floor($chart.width / 8))">
+    Sample budget <output id="chart-budget" data-text="$sampleBudget">20</output>
+  </p>
+</section>
+```
+
+- Opt in on the HTML element whose size matters. The value accepts any
+  nonempty subset of `width=path`, `height=path`, and `compact=path`, joined
+  with semicolons. Use one resize attribute per element and one writer per
+  output. Declare writable finite numbers for `width` and `height` and a
+  writable boolean for `compact` before the attribute initializes. Dotted
+  paths are up to 128 characters, with segments starting with an ASCII
+  letter and continuing with letters, digits, underscores, or hyphens.
+  Prototype-related segments and `datastar` are reserved.
+- Width and height are physical content-box dimensions in CSS pixels,
+  excluding padding and borders and measured before transforms. Values
+  round to the nearest integer, with halves rounding up. The first
+  notification from the browser supplies the initial measurement. The
+  declared defaults stay in place until then and in browsers without
+  `ResizeObserver`.
+- Compact state uses the rounded width. The first measurement is compact
+  at or below the enter width. Later measurements enter at or below that
+  width, exit at or above the exit width, and retain the previous state
+  in between. Defaults are 320 and 360 CSS pixels respectively. Set
+  `__enter.N` and `__exit.N` on a binding that includes compact, using
+  integers from 0 through 999999 with enter strictly below exit.
+- Notifications coalesce to the latest measurement for the next animation
+  frame and changed outputs publish together. Effects run outside native
+  resize delivery, and idle elements schedule no frames. Give the measured
+  pane a size set by its surrounding layout and let the signals control
+  rendering inside it. For compact controls whose layout affects the pane
+  width, choose a hysteresis band wider than that change to keep the two
+  layouts from repeatedly switching.
+- Datastar reconfiguration or removal disconnects the observer, cancels
+  pending work, and releases the paths. The signals retain the last
+  measurement until a new owner takes a reading. Late callbacks are ignored.
+
+The base layout loads `assets/js/extensions/resize.js` as a separate local
+ES module under nonce CSP. Remove its script tag to omit the extension.
+Chromium exercises the chart recipe, resize-induced layout changes, and
+observer cleanup. The production smoke verifies the embedded asset.

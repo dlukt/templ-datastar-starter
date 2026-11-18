@@ -170,6 +170,12 @@ hint to a predeclared boolean. Applications can use it to say that the browser
 appears offline. Actual requests determine server and endpoint reachability.
 See the [offline notice recipe](docs/extensions.md#data-dsx-network--browser-connectivity-hint).
 
+The optional `data-dsx-resize` module publishes an opted-in element's size
+or compact state as Datastar signals. A chart in a split pane can use its
+own width to choose how many samples to render at a fixed viewport size.
+Use CSS container queries for appearance. See the
+[element size contract](docs/extensions.md#data-dsx-resize--element-size-signals).
+
 ## Security notes for this milestone
 
 Responses send a CSP of `script-src 'self' 'nonce-...'` and `style-src 'self'`, with no `unsafe-eval` and no `unsafe-inline`. Each full document gets a new nonce on `<html data-nonce>` and on its external scripts. Datastar's default compiler needs `unsafe-eval`; nonce mode does not. A local Chromium load of this server ran the hidden `$cspprobe = 1` expression, removed `data-nonce`, and reported no `unsafe-eval` violation. Omitting `data-nonce` made that check time out. That run is not CI. See `docs/adr/0002-datastar-request-contract.md`.

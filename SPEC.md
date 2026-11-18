@@ -116,6 +116,7 @@ The template currently offers these **independent opt-in modules**:
 | `data-dsx-navigate` | Enhanced GET/SSR navigation with safe URL/history |
 | `data-dsx-persist` | Explicit safe scalar signal persistence in browser storage |
 | `data-dsx-media` | CSS media query results as boolean signals |
+| `data-dsx-resize` | Content-box dimensions and hysteretic compact state from an explicit element |
 | `data-dsx-intersect` | Intersection visibility as boolean signals |
 | `data-dsx-scroll` | Explicit window/container scroll state with frame coalescing and hysteresis |
 | `data-dsx-debounce` | Lifecycle-safe trailing scalar state from explicit source/output signals |
