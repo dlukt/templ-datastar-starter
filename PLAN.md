@@ -245,9 +245,10 @@ Already present:
 - #10 `dsx-shortcut` — focus-scoped Datastar keyboard expressions with explicit
   key matching and shared editing, conflict and cleanup behavior.
   See [ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md).
+- #12 `dsx-network` — opt-in browser connectivity hint with a single signal
+  owner and lifecycle cleanup.
 
 Potential extensions have **separate issues**, not mandatory milestones:
-- #12 `dsx-network` — browser connectivity **hint**, not proof of reachability.
 - #13 `dsx-resize` — ResizeObserver-based element size signal, if CSS
   container queries do not suffice.
 

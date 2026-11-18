@@ -120,6 +120,7 @@ The template currently offers these **independent opt-in modules**:
 | `data-dsx-scroll` | Explicit window/container scroll state with frame coalescing and hysteresis |
 | `data-dsx-debounce` | Lifecycle-safe trailing scalar state from explicit source/output signals |
 | `data-dsx-clipboard` | User-initiated plain-text copy from an explicit public source with accessible feedback |
+| `data-dsx-network` | Browser connectivity hint as a predeclared boolean signal |
 
 They must remain inert without matching markup and removable without
 breaking native navigation, server rendering or unrelated components.
