@@ -247,10 +247,8 @@ Already present:
   See [ADR 0005](docs/adr/0005-scoped-keyboard-shortcuts.md).
 - #12 `dsx-network` — opt-in browser connectivity hint with a single signal
   owner and lifecycle cleanup.
-
-Potential extensions have **separate issues**, not mandatory milestones:
-- #13 `dsx-resize` — ResizeObserver-based element size signal, if CSS
-  container queries do not suffice.
+- #13 `dsx-resize` — opt-in element dimensions and compact state for
+  application behavior such as choosing a chart's sample budget from its pane width.
 
 A template capability does not need a consumer in the bundled demo. Assess
 realistic applications generated from this template, Core/native alternatives
