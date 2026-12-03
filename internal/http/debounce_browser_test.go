@@ -11,14 +11,13 @@ import (
 	"time"
 )
 
-// Discovery regression for issue #8: exercise Core, including its lifecycle
-// and signal-patch timing limits, rather than adding a duplicate extension.
+// Exercise the core debounce modifier, including its lifecycle and timing.
 func TestDatastarDebounceBrowser(t *testing.T) {
 	chrome := findChrome(t)
 	if chrome == "" {
 		t.Skip("Chromium is unavailable; set CHROME to run the debounce regression")
 	}
-	inner := mustHandler(t, "http://127.0.0.1:8080")
+	inner := browserHome(t, "")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/debounce-morph" {
 			w.Header().Set("Content-Type", "text/html")

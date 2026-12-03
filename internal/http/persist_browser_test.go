@@ -18,7 +18,7 @@ func TestDatastarPersistBrowser(t *testing.T) {
 	if chrome == "" {
 		t.Skip("no Chromium found; set CHROME to exercise local/session persistence")
 	}
-	srv := httptest.NewServer(mustHandler(t, "http://127.0.0.1:8080"))
+	srv := httptest.NewServer(browserHome(t, "persist"))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -181,10 +181,10 @@ document.addEventListener("securitypolicyviolation", e =>
 		document.querySelector("#persist-session").remove()`)
 	run(`document.querySelector("#persist-defaults").click()`)
 	var got struct {
-		View      string   `json:"view"`
-		Rows      string   `json:"rows"`
-		Draft     string   `json:"draft"`
-		Pinned    string   `json:"pinned"`
+		View       string   `json:"view"`
+		Rows       string   `json:"rows"`
+		Draft      string   `json:"draft"`
+		Pinned     string   `json:"pinned"`
 		Violations []string `json:"violations"`
 	}
 	if err := browser.evalInto(ctx, session, `({

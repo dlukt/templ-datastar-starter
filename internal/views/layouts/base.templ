@@ -2,20 +2,16 @@ package layouts
 
 import "github.com/dlukt/templ-datastar-starter/components"
 
-templ Base(title string, description string, canonical string, theme string) {
+templ Base(title string, description string, canonical string) {
 	<!DOCTYPE html>
-	<html
-		lang="en"
-		data-nonce={ templ.GetNonce(ctx) }
-		if theme != "" {
-			class={ theme }
-		}
-	>
+	<html lang="en" data-nonce={ templ.GetNonce(ctx) }>
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ title }</title>
-			<meta name="description" content={ description }/>
+			if description != "" {
+				<meta name="description" content={ description }/>
+			}
 			<link rel="canonical" href={ canonical }/>
 			<link rel="stylesheet" href="/assets/css/tokens.css"/>
 			<link rel="stylesheet" href="/assets/css/ui.css"/>
@@ -23,21 +19,8 @@ templ Base(title string, description string, canonical string, theme string) {
 		</head>
 		<body>
 			{ children... }
-			<span id="csp-probe" hidden data-signals:cspprobe="0" data-text="$cspprobe" data-init="$cspprobe = 1"></span>
 			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/datastar.js"></script>
-			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/query.js"></script>
-			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/navigate.js"></script>
-			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/persist.js"></script>
-			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/media.js"></script>
-			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/resize.js"></script>
-			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/intersect.js"></script>
-			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/scroll.js"></script>
-			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/debounce.js"></script>
-			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/clipboard.js"></script>
-			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/shortcut.js"></script>
-			<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/network.js"></script>
 			@components.Scripts()
-			<script defer nonce={ templ.GetNonce(ctx) } src="/assets/js/app.js"></script>
 		</body>
 	</html>
 }

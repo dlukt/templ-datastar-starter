@@ -16,7 +16,7 @@ func TestDatastarMediaBrowser(t *testing.T) {
 	if chrome == "" {
 		t.Skip("no Chromium available; set CHROME to run media-query regression")
 	}
-	srv := httptest.NewServer(mustHandler(t, "http://127.0.0.1:8080"))
+	srv := httptest.NewServer(browserHome(t, "media"))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

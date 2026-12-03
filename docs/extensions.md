@@ -1,13 +1,19 @@
 # Optional Datastar extensions
 
-Extensions register through Datastar v1.0.4's exported plugin API. They require no
-Node runtime, bundler, changes to the pinned core or central application JS.
+Extensions register through Datastar v1.0.4's exported plugin API. Each is
+served locally. Load the module on the page that uses it by adding a module
+script inside the templ layout or page. For example, to enable URL state:
+
+```templ
+<script type="module" nonce={ templ.GetNonce(ctx) } src="/assets/js/extensions/query.js"></script>
+```
+
+Use the file for the corresponding extension. The base layout already loads
+Datastar core, and each extension imports the same local core module.
 
 ## `data-dsx-query` — client-only URL state
 
-Source: `assets/js/extensions/query.js`. The base layout includes this small
-ES module. Remove its script tag if the generated application does not need it.
-Without a matching attribute the extension is inert.
+Load `assets/js/extensions/query.js` to synchronize client-side presentation state with the URL.
 
 Example markup:
 
@@ -34,7 +40,7 @@ Example markup:
 **Boundary:** this extension does **not** fetch server fragments, coordinate
 requests, or re-render SSR data on Back/Forward. It is appropriate for purely
 client-side presentation state (layout, density, expanded section), **not**
-for Activity Board `q`, `category`, pagination or other server-owned filters.
+for server-owned filters or pagination.
 Use `data-dsx-navigate` for server-backed GET filters; `data-dsx-query` is
 not a drop-in replacement for Datastar Pro's full `data-query-string`
 functionality.
@@ -105,11 +111,8 @@ existing event modifier (the next recipe).
 
 The module is inert without matching markup and removable by deleting its
 separate script tag. No application controller, HTTP client, persistence,
-framework, Node/bundler or `app.js` change is needed. Consumers still own
-validation, server authority, request cancellation/order and autosave logic;
-a delayed signal alone does not solve those protocols. See
-[ADR 0003](adr/0003-debounced-signal-state.md) for the concrete downstream case,
-Core/native comparison and Chromium regression coverage.
+framework, or build step is needed. Consumers own validation, server authority,
+request cancellation and autosave logic.
 
 ## Debounced values — use Core
 
@@ -151,14 +154,11 @@ ordinary GET forms / `data-dsx-navigate` rather than mirroring SSR state.
 
 Do not assume `data-on-signal-patch__debounce` plus a filter is a general
 derived-signal solution in this pin: timing precedes filtering, so unrelated
-patches can suppress a pending source update. See the
-[decision and alternatives](adr/0003-debounced-signal-state.md) for the
-source-observing module, lifecycle limits and browser regressions.
+patches can suppress a pending source update.
 
 ## `data-dsx-clipboard` — copy explicit public text
 
-The base layout loads `assets/js/extensions/clipboard.js` as an optional ES
-module. Use it for copy buttons that need the same feedback and lifecycle
+Load `assets/js/extensions/clipboard.js` for copy buttons that need consistent feedback and lifecycle
 behavior, such as a public share URL and a multiline snippet generated from
 public inputs. Each button names the source and its own live status by ID.
 
@@ -201,9 +201,7 @@ fmt.Println("world")</textarea>
   discarded if a morph replaces its source/status or changes the source value
   or binding. An already-started clipboard write can still finish in the browser.
 - The extension attaches its click listener and observer to each configured
-  button. Remove its module script to use manual copy or the Core recipe below.
-  It loads as a standalone ES module under the existing nonce CSP. See
-  [ADR 0004](adr/0004-user-initiated-clipboard.md) for the decision and test coverage.
+  button.
 
 ## Copying public text — use the Clipboard API
 
@@ -275,16 +273,11 @@ same source value, handler and latest attempt. Removing/replacing the owner
 or reconfiguring its source/handler suppresses stale status. An already
 started browser clipboard write cannot be canceled or undone by a DOM morph;
 render a fresh empty status when changing the source. No extra module,
-global listener, timer, framework or `app.js` change is needed.
-
-See [ADR 0004](adr/0004-user-initiated-clipboard.md) for the alternative designs
-and browser evidence.
+global listener, timer, or framework is needed.
 
 ## `data-dsx-shortcut` — focus-scoped keyboard expressions
 
-The base layout loads `assets/js/extensions/shortcut.js` as an optional
-module. Remove its script tag if the application does not need it. The module
-installs no default shortcuts. It shares matching, focus and conflict rules
+Load `assets/js/extensions/shortcut.js` to share matching, focus and conflict rules
 across interactions like a dashboard timeline and a dismissible preview pane.
 
 ```html
@@ -336,9 +329,6 @@ across interactions like a dashboard timeline and a dismissible preview pane.
 - Each binding has a local listener. Datastar removes it when the binding
   changes or its owner is removed. Adding, removing or changing a binding in
   an SSE morph updates the keys without keeping an old listener.
-
-See [ADR 0005](adr/0005-scoped-keyboard-shortcuts.md) for the decision and
-Chromium coverage.
 
 ## Scoped keyboard shortcuts — use native controls and Core
 
@@ -413,10 +403,7 @@ or replaced by a morph. Keep one owner per scope and do not bind the same
 action through both `__window` and `__document`. These wider targets still
 require focus/editability/conflict guards; choose them only for an actual
 application-wide requirement. There are no delayed actions, extra module,
-framework, bundler or `app.js` changes here.
-
-See [ADR 0005](adr/0005-scoped-keyboard-shortcuts.md) for the decision,
-alternatives and Chromium coverage.
+framework, or bundler here.
 
 ## `data-dsx-scroll` — observable window/container state
 
@@ -490,14 +477,12 @@ outputs with URL/storage plugins or other writers.
   cancels the pending frame, releases output ownership, and guards stale
   callbacks. Cleanup retains the last output snapshot; a new owner samples
   its own source. There is no automatic URL/history/storage persistence,
-  HTTP action, scrolling, app controller or `app.js` change.
+  HTTP action, or programmatic scrolling.
 
 The module is inert without its attribute and removable by deleting its
 separate script tag. Chromium regressions cover actual window/container
 movement, direction and threshold boundaries, nested sources, refresh,
 frame coalescing, reconfiguration, stale callbacks, cleanup and nonce CSP.
-[ADR 0006](adr/0006-scroll-observation.md) records the downstream use cases
-and the comparison with CSS/Core.
 
 ## Scroll-driven appearance — prefer CSS
 
@@ -601,15 +586,14 @@ unmanaged `requestAnimationFrame` callback into `data-effect`.
 
 CSS requires no application listeners, scheduled writes or signal ownership
 to clean up after a morph. Nothing automatically synchronizes scrolling to
-the URL, history or storage. See [ADR 0006](adr/0006-scroll-observation.md) for
-the distinction between CSS appearance and the implemented signal bridge.
+the URL, history or storage.
 
 ## `data-dsx-persist` — explicit local/session storage
 
 Source: `assets/js/extensions/persist.js`. This extension registers with the
 existing local Datastar v1.0.4 bundle. It is inert unless an element uses
 `data-dsx-persist`. It needs no Node runtime, external JavaScript framework,
-or changes to `app.js`. Remove the separate script tag to opt out entirely.
+or build step.
 
 Example markup:
 
@@ -664,8 +648,8 @@ The attribute value uses `local|session:namespace:signal[,signal]`.
 JavaScript and persists outside the request. Never store secrets, access
 tokens, health/financial/personal data, passwords or authentication/session
 credentials. Only opt in **non-sensitive client-only UI state** (panel choice,
-density, safe drafts with no private content). Do **not** persist Activity
-Board filters, SSR-authoritative signals, or the same signal also controlled
+density, safe drafts with no private content). Avoid persisting server-owned filters
+and signals controlled
 by `data-dsx-query`: restoring a local value can conflict with the URL and
 server state. Persisting a text field requires an explicit privacy review
 even when it is a UI draft. Stored content is untrusted; never rely on it
@@ -673,15 +657,13 @@ for security or authorization decisions.
 
 ## `data-dsx-navigate` — server-backed GET navigation
 
-Source: `assets/js/extensions/navigate.js`, loaded independently in the base
-layout. The module is optional; without it or with JavaScript disabled,
-the form continues to submit normally using GET. No SPA router, Node build
-or custom SSE parser is introduced.
+Load `assets/js/extensions/navigate.js` to enhance regular GET forms with
+Datastar. The form still submits a normal GET when JavaScript is unavailable.
 
 The smallest working integration uses a regular GET form:
 
 ```html
-<form method="get" action="/activities" data-dsx-navigate="navigationURL">
+<form method="get" action="/search" data-dsx-navigate="navigationURL">
   <input name="q" type="search" />
   <button type="submit">Filter</button>
   <p data-dsx-navigation-status role="status" aria-live="polite"></p>
@@ -694,7 +676,7 @@ The Go handler responds to a request marked `Datastar-Request: true` with a
 **normalized canonical path**. For example:
 
 ```json
-{"activityPending": false, "navigationURL": "/activities?q=ship"}
+{"navigationURL": "/search?q=apple"}
 ```
 
 The attribute value names that top-level signal field. Datastar Core handles
@@ -743,9 +725,7 @@ elements that should follow the committed path:
   navigation, without affecting any submitted form fields.
 
 The current page also keeps its `<link rel="canonical">` in sync while
-preserving the configured public origin. The Activity Board uses these
-markers for its create form, theme redirect and Clear filter link. It
-also patches its error notice through templ on every filter response.
+preserving the configured public origin.
 
 **Scope and limits:** Use one enhanced GET-form owner for a shared result
 region. This is not a generic client-side router, and it does not enhance
@@ -782,7 +762,7 @@ Use semicolon-separated `booleanSignal=media query` bindings:
 - Each target must be a **predeclared boolean Datastar signal**. The plugin
   initializes it from `window.matchMedia(query).matches`, then subscribes to
   `MediaQueryList` `change` events. No polling, fetch, client router,
-  storage, Node runtime, bundler or additions to `app.js`.
+  storage, Node runtime, or bundler.
 - Media queries can be standard viewport breakpoints, color-scheme and
   reduced-motion preferences, contrast, print media, and compound queries.
   Separate bindings with **semicolons**, not commas (commas can be part of
@@ -802,9 +782,7 @@ Use semicolon-separated `booleanSignal=media query` bindings:
   `data-dsx-query` or `data-dsx-persist`.
 
 **Important:** `prefers-color-scheme` reflects the **operating-system/browser
-preference**, not necessarily this starter's selected `theme` cookie. This
-plugin does not override user-selected themes or automatically rewrite
-CSS classes. Prefer native CSS media queries for purely visual layout and
+preference**. The plugin publishes that preference to a signal. Prefer native CSS media queries for purely visual layout and
 animation rules; use `data-dsx-media` when application *behavior* or content
 needs a boolean preference/viewport signal. Signals become accurate when
 JavaScript initializes, so keep SSR defaults usable without JavaScript.
@@ -842,7 +820,7 @@ through `data-dsx-query` or `data-dsx-persist`.
 
 The plugin uses one native `IntersectionObserver` per opt-in element and
 reacts to true **and** false transitions. No polling, network requests,
-global app controller, bundler, Node or change to `app.js` is necessary.
+global app controller, bundler, or Node runtime is necessary.
 
 Optional attribute modifiers:
 
@@ -882,14 +860,10 @@ rather than inventing a second client-side request framework.
 
 The Chromium regression exercises offscreen state, `__margin` preloading,
 entry, exit, `__once` latching, cleanup, and strict nonce CSP compatibility.
-`data-dsx-intersect` is inert unless opted into by markup and can be
-removed from the base layout entirely.
 
 ## `data-dsx-network` — browser connectivity hint
 
-The base layout loads `assets/js/extensions/network.js` as a separate local
-module under the existing nonce CSP. To opt in, declare a writable boolean
-and bind it on an element.
+Load `assets/js/extensions/network.js`, declare a writable boolean, and bind it on an element.
 
 ```html
 <section data-signals__ifmissing="{ui: {browserOnline: true}}">
@@ -971,7 +945,5 @@ a usable 20-sample default in the server-rendered HTML.
   pending work, and releases the paths. The signals retain the last
   measurement until a new owner takes a reading. Late callbacks are ignored.
 
-The base layout loads `assets/js/extensions/resize.js` as a separate local
-ES module under nonce CSP. Remove its script tag to omit the extension.
 Chromium exercises the chart recipe, resize-induced layout changes, and
-observer cleanup. The production smoke verifies the embedded asset.
+observer cleanup.

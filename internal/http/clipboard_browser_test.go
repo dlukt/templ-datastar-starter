@@ -12,9 +12,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/a-h/templ"
-	"github.com/dlukt/templ-datastar-starter/internal/views/layouts"
 )
 
 // Test both documented approaches under the real base layout and CSP.
@@ -58,9 +55,8 @@ func testClipboardBrowser(t *testing.T, heading, failure string, extension bool)
 			_, _ = w.Write([]byte(strings.ReplaceAll(recipe, "https://example.com/docs/", "https://example.com/docs/next/")))
 			return
 		}
-		children := templ.Raw(recipe + `<button id="fixture-morph" data-on:click="@get('/clipboard-morph')">Morph copy source</button>`)
-		if err := layouts.Base("Clipboard recipe", "Copy public text", "http://example.com/", "").Render(
-			templ.WithChildren(r.Context(), children), w); err != nil {
+		children := recipe + `<button id="fixture-morph" data-on:click="@get('/clipboard-morph')">Morph copy source</button>`
+		if err := renderBrowserFixture(w, r, "clipboard", children); err != nil {
 			t.Errorf("render clipboard fixture: %v", err)
 		}
 	}))

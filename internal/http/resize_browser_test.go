@@ -15,7 +15,6 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/dlukt/templ-datastar-starter/internal/datastar"
-	"github.com/dlukt/templ-datastar-starter/internal/views/layouts"
 )
 
 func TestDatastarResizeBrowser(t *testing.T) {
@@ -36,14 +35,13 @@ func TestDatastarResizeBrowser(t *testing.T) {
 	inner := mustHandler(t, "http://127.0.0.1:8080")
 	fixture := withSecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		children := templ.Raw(`<link rel="stylesheet" href="/resize.css">` + recipe + `
+		children := `<link rel="stylesheet" href="/resize.css">` + recipe + `
 			<div data-signals="{feedbackWidth: 0, feedbackCompact: false, spareCompact: false}">
 				<div id="feedback" data-dsx-resize="width=feedbackWidth;compact=feedbackCompact" data-class:expanded="$feedbackCompact"></div>
 			</div>
 			<button id="morph-chart" data-on:click="@get('/morph-chart')">Reconfigure chart pane</button>
-			<button id="replace-chart" data-on:click="@get('/morph-chart?replace=1')">Replace chart pane</button>`)
-		if err := layouts.Base("Chart", "Resize fixture", "http://example.com/", "").Render(
-			templ.WithChildren(r.Context(), children), w); err != nil {
+			<button id="replace-chart" data-on:click="@get('/morph-chart?replace=1')">Replace chart pane</button>`
+		if err := renderBrowserFixture(w, r, "resize", children); err != nil {
 			t.Errorf("render resize fixture: %v", err)
 		}
 	}))

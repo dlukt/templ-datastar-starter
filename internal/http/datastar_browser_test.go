@@ -16,7 +16,7 @@ func TestDatastarNonceModeInBrowser(t *testing.T) {
 	if chrome == "" {
 		t.Skip("no Chromium found; set CHROME to cover Datastar nonce mode")
 	}
-	srv := httptest.NewServer(mustHandler(t, "http://127.0.0.1:8080"))
+	srv := httptest.NewServer(browserHome(t, "query"))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

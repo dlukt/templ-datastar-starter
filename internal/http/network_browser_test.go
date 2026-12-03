@@ -11,9 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/a-h/templ"
-	"github.com/dlukt/templ-datastar-starter/internal/views/layouts"
 )
 
 func TestDatastarNetworkBrowser(t *testing.T) {
@@ -35,9 +32,8 @@ func TestDatastarNetworkBrowser(t *testing.T) {
 	inner := mustHandler(t, "http://127.0.0.1:8080")
 	fixture := withSecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		children := templ.Raw(recipe)
-		if err := layouts.Base("Offline notice", "Network hint fixture", "http://example.com/", "").Render(
-			templ.WithChildren(r.Context(), children), w); err != nil {
+		children := recipe
+		if err := renderBrowserFixture(w, r, "network", children); err != nil {
 			t.Errorf("render network hint fixture: %v", err)
 		}
 	}))

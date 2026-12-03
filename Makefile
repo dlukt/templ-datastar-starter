@@ -5,8 +5,9 @@
 generate:
 	go tool templ generate
 
-fmt: generate
+fmt:
 	go tool templ fmt .
+	go tool templ generate
 	gofmt -w .
 
 tidy:
@@ -38,4 +39,3 @@ test-e2e: build
 # https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.4/tailwindcss-linux-arm64
 css:
 	tailwindcss -i assets/css/tailwind.css -o assets/css/ui.css --minify
-	python3 -c 'import pathlib; p=pathlib.Path("assets/css/ui.css"); t=p.read_text(); s=t.find("/*!"); e=t.find("*/", s); p.write_text((t[:s]+t[e+2:]) if 0<=s<e else t)'

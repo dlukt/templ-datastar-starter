@@ -18,7 +18,7 @@ func TestDatastarScrollSignalsBrowser(t *testing.T) {
 	if chrome == "" {
 		t.Skip("Chromium unavailable; set CHROME to run scroll state regression")
 	}
-	inner := mustHandler(t, "http://127.0.0.1:8080")
+	inner := browserHome(t, "scroll")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/scroll-signals.css":

@@ -1,6 +1,6 @@
 // Package datastar is the HTTP adapter for the pinned Datastar core bundle.
 // It negotiates full documents against enhanced requests and frames patches
-// with the official Go SDK. It does not know activities, filters, or URLs.
+// with the official Go SDK.
 package datastar
 
 import (
@@ -47,23 +47,13 @@ type Element struct {
 	Component Component
 }
 
-// ListSignals is the only signal object this server writes on a list response.
-// ActivityPending is cleared so a client indicator cannot outlive the response.
-// NavigationURL is a canonical, server-authoritative URL for enhanced GET
-// navigation. It is a response value, never used as input for domain filtering.
-type ListSignals struct {
-	ActivityPending bool   `json:"activityPending"`
-	NavigationURL   string `json:"navigationURL"`
-}
-
 // IsRequest reports whether the client asked for an enhanced response.
-// Only the exact value "true" counts. Any other value stays a full document.
+// It recognizes "true" case-insensitively and ignores surrounding whitespace.
 func IsRequest(r *http.Request) bool {
 	return strings.EqualFold(strings.TrimSpace(r.Header.Get(RequestHeader)), "true")
 }
 
-// FormContentType reports the contentType:'form' body this starter accepts.
-// JSON signal bodies are not a form and must not be parsed as one.
+// FormContentType reports whether a request body is URL-encoded form data.
 func FormContentType(r *http.Request) bool {
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	return err == nil && mediaType == formMediaType
@@ -100,8 +90,8 @@ func ParseSignals(r *http.Request, dst any) error {
 	return nil
 }
 
-// WritePatch writes one fragment as text/html. The fragment must not be a document.
-// Cache-Control is no-store. The SDK is not used here; a single target does not need SSE.
+// WritePatch sends a text/html fragment for one target with Cache-Control: no-store.
+// The pinned Datastar client applies patches from HTTP 200 responses.
 func WritePatch(w http.ResponseWriter, r *http.Request, status int, id string, component Component) error {
 	if err := checkID(id); err != nil {
 		return err
