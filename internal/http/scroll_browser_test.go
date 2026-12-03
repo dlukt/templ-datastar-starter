@@ -13,9 +13,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/a-h/templ"
-	"github.com/dlukt/templ-datastar-starter/internal/views/layouts"
 )
 
 // Verify the discovery alternative itself: exact documented CSS and HTML,
@@ -79,11 +76,10 @@ func TestDatastarScrollCSSBrowser(t *testing.T) {
 			_, _ = w.Write([]byte(strings.Replace(recipe, `class="reader-panel"`, `class="reader-panel" data-revision="2"`, 1)))
 			return
 		}
-		children := templ.Raw(`<div class="scroll-fixture-spacer"></div>` + recipe + nested +
-			`<button id="scroll-morph" data-on:click="@get('/scroll-morph')">Morph fixture</button><div class="scroll-fixture-spacer"></div>`)
+		children := `<div class="scroll-fixture-spacer"></div>` + recipe + nested +
+			`<button id="scroll-morph" data-on:click="@get('/scroll-morph')">Morph fixture</button><div class="scroll-fixture-spacer"></div>`
 		var page bytes.Buffer
-		if err := layouts.Base("Scroll CSS recipe", "Native scrolling", "http://example.com/", "").Render(
-			templ.WithChildren(r.Context(), children), &page); err != nil {
+		if err := renderBrowserFixture(&page, r, "", children); err != nil {
 			t.Errorf("render scroll CSS fixture: %v", err)
 			return
 		}

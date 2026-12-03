@@ -17,7 +17,7 @@ func TestDatastarIntersectBrowser(t *testing.T) {
 		t.Skip("Chromium is unavailable; set CHROME to run the intersection regression")
 	}
 
-	srv := httptest.NewServer(mustHandler(t, "http://127.0.0.1:8080"))
+	srv := httptest.NewServer(browserHome(t, "intersect"))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

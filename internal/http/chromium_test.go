@@ -10,44 +10,16 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/a-h/templ"
+	"github.com/dlukt/templ-datastar-starter/internal/views/layouts"
 )
-
-func TestThemeFormBrowserSubmit(t *testing.T) {
-	chrome := findChrome(t)
-	if chrome == "" {
-		t.Skip("no Chromium found; set CHROME to cover the real form submit")
-	}
-
-	var postedOrigin string
-	inner := mustHandler(t, "http://127.0.0.1:8080")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/theme" && r.Method == http.MethodPost {
-			postedOrigin = r.Header.Get("Origin")
-		}
-		inner.ServeHTTP(w, r)
-	}))
-	defer srv.Close()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	className, err := submitThemeInChrome(ctx, chrome, srv.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if postedOrigin != srv.URL {
-		t.Fatalf("browser Origin = %q, want %s (Referrer-Policy must not null it)", postedOrigin, srv.URL)
-	}
-	if className != "dark" {
-		t.Fatalf("landed class = %q, want dark", className)
-	}
-}
 
 func findChrome(t *testing.T) string {
 	t.Helper()
@@ -68,81 +40,6 @@ func findChrome(t *testing.T) string {
 		return ""
 	}
 	return matches[len(matches)-1]
-}
-
-func submitThemeInChrome(ctx context.Context, chrome, pageURL string) (string, error) {
-	profile, err := os.MkdirTemp("", "theme-chrome-")
-	if err != nil {
-		return "", err
-	}
-	defer os.RemoveAll(profile)
-
-	cmd := exec.CommandContext(ctx, chrome,
-		"--headless=new",
-		"--disable-gpu",
-		"--no-sandbox",
-		"--remote-debugging-port=0",
-		"--remote-allow-origins=*",
-		"--user-data-dir="+profile,
-		"about:blank",
-	)
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		return "", err
-	}
-	if err := cmd.Start(); err != nil {
-		return "", err
-	}
-	defer func() {
-		_ = cmd.Process.Kill()
-		_, _ = cmd.Process.Wait()
-	}()
-
-	wsURL, err := waitDevtools(ctx, stderr)
-	if err != nil {
-		return "", err
-	}
-	browser, err := dialCDP(ctx, wsURL)
-	if err != nil {
-		return "", err
-	}
-	defer browser.Close()
-
-	var created struct {
-		TargetID string `json:"targetId"`
-	}
-	if err := browser.call(ctx, "Target.createTarget", map[string]any{"url": "about:blank"}, &created); err != nil {
-		return "", err
-	}
-	var attached struct {
-		SessionID string `json:"sessionId"`
-	}
-	if err := browser.call(ctx, "Target.attachToTarget", map[string]any{
-		"targetId": created.TargetID,
-		"flatten":  true,
-	}, &attached); err != nil {
-		return "", err
-	}
-	if err := browser.callSession(ctx, attached.SessionID, "Page.enable", map[string]any{}, nil); err != nil {
-		return "", err
-	}
-	if err := browser.callSession(ctx, attached.SessionID, "Page.navigate", map[string]any{"url": pageURL}, nil); err != nil {
-		return "", err
-	}
-	if err := browser.waitExpr(ctx, attached.SessionID, "document.querySelector('button[value=\"dark\"]') !== null"); err != nil {
-		return "", err
-	}
-	if err := browser.eval(ctx, attached.SessionID, `document.querySelector('button[value="dark"]').click()`); err != nil {
-		return "", err
-	}
-	if err := browser.waitExpr(ctx, attached.SessionID, "document.documentElement.className === 'dark'"); err != nil {
-		return "", err
-	}
-	var className string
-	if err := browser.evalInto(ctx, attached.SessionID, "document.documentElement.className", &className); err != nil {
-		return "", err
-	}
-	return className, nil
 }
 
 func waitDevtools(ctx context.Context, stderr io.Reader) (string, error) {
@@ -186,7 +83,7 @@ func dialCDP(ctx context.Context, wsURL string) (*cdpConn, error) {
 	if err != nil {
 		return nil, err
 	}
-	key := base64.StdEncoding.EncodeToString([]byte("theme-form-submit"))
+	key := base64.StdEncoding.EncodeToString([]byte("browser-test-cdp"))
 	req := fmt.Sprintf("GET /%s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n", path, host, key)
 	if _, err := io.WriteString(conn, req); err != nil {
 		conn.Close()
@@ -363,4 +260,58 @@ func (c *cdpConn) readJSON(ctx context.Context, out any) error {
 		}
 		return json.Unmarshal(payload, out)
 	}
+}
+
+func pressFocus(ctx context.Context, browser *cdpConn, session, id string) error {
+	return browser.eval(ctx, session, fmt.Sprintf("document.getElementById(%q).focus()", id))
+}
+
+func pressKey(ctx context.Context, browser *cdpConn, session, key, code string, vk int, text string) error {
+	for _, typ := range []string{"keyDown", "keyUp"} {
+		params := map[string]any{
+			"type":                  typ,
+			"key":                   key,
+			"code":                  code,
+			"windowsVirtualKeyCode": vk,
+			"nativeVirtualKeyCode":  vk,
+		}
+		if text != "" && typ == "keyDown" {
+			params["text"] = text
+		}
+		if err := browser.callSession(ctx, session, "Input.dispatchKeyEvent", params, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// browserHome serves a fixture document at / and the real handler elsewhere.
+func browserHome(t *testing.T, extension string) http.Handler {
+	t.Helper()
+	app := mustHandler(t, "http://127.0.0.1:8080")
+	fixture := withSecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if err := renderBrowserFixture(w, r, extension, ""); err != nil {
+			t.Errorf("render browser fixture: %v", err)
+		}
+	}))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			fixture.ServeHTTP(w, r)
+			return
+		}
+		app.ServeHTTP(w, r)
+	})
+}
+
+// Fixture markup and extension names are supplied by the tests.
+func renderBrowserFixture(w io.Writer, r *http.Request, extension, body string) error {
+	body += `<span id="csp-probe" hidden data-signals:cspprobe="0" data-text="$cspprobe" data-init="$cspprobe = 1"></span>`
+	if extension != "" {
+		body += fmt.Sprintf(`<script type="module" nonce="%s" src="/assets/js/extensions/%s.js"></script>`,
+			templ.GetNonce(r.Context()), extension)
+	}
+	ctx := templ.WithChildren(r.Context(), templ.Raw(body))
+	canonical := "http://127.0.0.1:8080" + r.URL.RequestURI()
+	return layouts.Base("Browser fixture", "", canonical).Render(ctx, w)
 }

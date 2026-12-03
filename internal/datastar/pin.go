@@ -1,7 +1,6 @@
 package datastar
 
-// Pins recorded for this module. docs/adr/0002-datastar-request-contract.md
-// is the human-readable contract. Do not float these.
+// Pins for the local Datastar client and its Go SDK.
 const (
 	ClientVersion = "v1.0.4"
 	// ClientBundleSHA256 is assets/js/datastar.js after the upstream

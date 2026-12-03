@@ -27,7 +27,7 @@ func TestProductionBinary(t *testing.T) {
 	cmd := exec.Command(bin)
 	cmd.Env = append(os.Environ(),
 		"ADDR=127.0.0.1:0",
-		"BASE_URL=http://127.0.0.1:8080",
+		"BASE_URL=https://example.com",
 	)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -77,10 +77,10 @@ func TestProductionBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := string(homeBody)
-	if home.StatusCode != http.StatusOK || !strings.Contains(html, "<h1>templ + Datastar starter</h1>") || !strings.Contains(html, `id="component-gallery"`) {
+	if home.StatusCode != http.StatusOK || !strings.Contains(html, `<main id="main"><h1>`) {
 		t.Fatalf("home status=%d body=%s", home.StatusCode, html)
 	}
-	if !strings.Contains(html, `href="http://127.0.0.1:8080/"`) {
+	if !strings.Contains(html, `href="https://example.com/"`) {
 		t.Fatal("binary did not emit the configured canonical URL")
 	}
 	if strings.Contains(strings.ToLower(html), "unpkg.com") || strings.Contains(html, "jsdelivr") {
@@ -92,33 +92,12 @@ func TestProductionBinary(t *testing.T) {
 		t.Fatalf("binary must serve Core under strict nonce CSP: %q", csp)
 	}
 
-	activities, err := client.Get(base + "/activities")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer activities.Body.Close()
-	activitiesBody, err := io.ReadAll(activities.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	list := string(activitiesBody)
-	if activities.StatusCode != http.StatusOK || !strings.Contains(list, "Ship the board") || !strings.Contains(list, `href="/activities/act-006"`) {
-		t.Fatalf("activities status=%d body=%s", activities.StatusCode, list)
-	}
-	detail, err := client.Get(base + "/activities/act-006")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer detail.Body.Close()
-	detailBody, err := io.ReadAll(detail.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if detail.StatusCode != http.StatusOK || !strings.Contains(string(detailBody), "<title>Ship the board — Activities</title>") {
-		t.Fatalf("detail status=%d body=%s", detail.StatusCode, detailBody)
-	}
-
-	for _, path := range []string{"/assets/css/tokens.css", "/assets/css/app.css", "/assets/css/ui.css", "/assets/js/app.js", "/assets/js/datastar.js", "/assets/js/extensions/query.js", "/assets/js/extensions/navigate.js", "/assets/js/extensions/persist.js", "/assets/js/extensions/media.js", "/assets/js/extensions/intersect.js", "/assets/js/extensions/scroll.js", "/assets/js/extensions/debounce.js", "/assets/js/extensions/clipboard.js", "/assets/js/extensions/resize.js"} {
+	for _, path := range []string{
+		"/assets/css/tokens.css",
+		"/assets/css/app.css",
+		"/assets/css/ui.css",
+		"/assets/js/datastar.js",
+	} {
 		res, err := client.Get(base + path)
 		if err != nil {
 			t.Fatal(err)
@@ -148,6 +127,9 @@ func TestProductionBinary(t *testing.T) {
 	}
 	rest := html[start+len(`src="`):]
 	end := strings.Index(rest, `"`)
+	if end < 0 {
+		t.Fatal("malformed behavior script src")
+	}
 	script, err := client.Get(base + rest[:end])
 	if err != nil {
 		t.Fatal(err)

@@ -12,9 +12,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/a-h/templ"
-	"github.com/dlukt/templ-datastar-starter/internal/views/layouts"
 )
 
 // Exercise both documented shortcut recipes and Core's wider event targets,
@@ -55,15 +52,14 @@ func TestDatastarShortcutBrowser(t *testing.T) {
 			_, _ = w.Write([]byte(updated + probes(version)))
 			return
 		}
-		children := templ.Raw(recipe + probes(1) + extension + shortcutLifecycleFixture("1") + `
+		children := recipe + probes(1) + extension + shortcutLifecycleFixture("1") + `
 			<button id="shortcut-outside" type="button">Outside preview</button>
 			<dialog id="timeline-native-dialog"><button type="button">Dialog content</button></dialog>
 			<div id="timeline-native-popover" popover="auto">Popover content</div>
 			<button id="shortcut-morph" data-on:click="@get('/shortcut-morph?version=2')">Morph Core fixture</button>
 			<div id="shortcut-extension-morph" tabindex="0" data-dsx-shortcut-scope
-				data-dsx-shortcut:escape="@get('/shortcut-extension-morph?version=' + el.dataset.version)">Morph extension fixture</div>`)
-		if err := layouts.Base("Shortcut recipe", "Scoped keyboard interaction", "http://example.com/", "").Render(
-			templ.WithChildren(r.Context(), children), w); err != nil {
+				data-dsx-shortcut:escape="@get('/shortcut-extension-morph?version=' + el.dataset.version)">Morph extension fixture</div>`
+		if err := renderBrowserFixture(w, r, "shortcut", children); err != nil {
 			t.Errorf("render shortcut fixture: %v", err)
 		}
 	}))

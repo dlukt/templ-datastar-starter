@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"strconv"
@@ -12,6 +13,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/a-h/templ"
+	"github.com/dlukt/templ-datastar-starter/internal/datastar"
 )
 
 func TestDatastarServerNavigationBrowser(t *testing.T) {
@@ -25,11 +29,20 @@ func TestDatastarServerNavigationBrowser(t *testing.T) {
 	nativeEntered := make(chan struct{}, 1)
 	var partialRequests atomic.Int32
 	var transportDrops atomic.Int32
-	inner := mustHandler(t, "http://127.0.0.1:8080")
+	app := mustHandler(t, "http://127.0.0.1:8080")
+	fixture := withSecurityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := serveNavigationFixture(w, r); err != nil {
+			t.Errorf("serve navigation fixture: %v", err)
+		}
+	}))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/activities" && r.Header.Get("Datastar-Request") == "true" {
+		if r.URL.Path != "/search" {
+			app.ServeHTTP(w, r)
+			return
+		}
+		if datastar.IsRequest(r) {
 			switch r.URL.Query().Get("q") {
-			case "toolchain":
+			case "pear":
 				select {
 				case entered <- struct{}{}:
 				default:
@@ -78,7 +91,7 @@ func TestDatastarServerNavigationBrowser(t *testing.T) {
 				if r.URL.Query().Get("q") == "partial-hold" {
 					marker = "DIRTY-FROM-ABORTED-GET"
 				}
-				_, _ = fmt.Fprintf(w, "event: datastar-patch-elements\ndata: selector #activity-results\ndata: mode outer\ndata: elements <div id=\"activity-results\"><p>%s</p></div>\n\n", marker)
+				_, _ = fmt.Fprintf(w, "event: datastar-patch-elements\ndata: selector #results\ndata: mode outer\ndata: elements <div id=\"results\"><p>%s</p></div>\n\n", marker)
 				w.(http.Flusher).Flush()
 				if r.URL.Query().Get("q") == "partial-hold" {
 					<-r.Context().Done()
@@ -93,7 +106,7 @@ func TestDatastarServerNavigationBrowser(t *testing.T) {
 				return
 			}
 		}
-		inner.ServeHTTP(w, r)
+		fixture.ServeHTTP(w, r)
 	}))
 	defer srv.Close()
 
@@ -154,7 +167,7 @@ document.addEventListener("securitypolicyviolation", (e) =>
 		t.Fatal(err)
 	}
 	if err := browser.callSession(ctx, session, "Page.navigate", map[string]any{
-		"url": srv.URL + "/activities",
+		"url": srv.URL + "/search",
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -171,36 +184,36 @@ document.addEventListener("securitypolicyviolation", (e) =>
 		}
 	}
 	wait(`document.querySelector('[data-dsx-navigate]')?.dataset.dsxNavigateActive === "true"`)
-	wait(`document.querySelector("#activity-count")?.textContent === "6 activities"`)
+	wait(`document.querySelector("#result-count")?.textContent === "2 results"`)
 
 	run(`(() => {
 		const form = document.querySelector('[data-dsx-navigate]');
-		form.querySelector('[name=q]').value = ' ship ';
+		form.querySelector('[name=q]').value = ' apple ';
 		form.requestSubmit();
 	})()`)
-	wait(`location.pathname + location.search === "/activities?q=ship" &&
-		document.querySelector("#activity-count")?.textContent === "1 activity" &&
-		document.querySelector("#activity-results")?.textContent.includes("Ship the board")`)
-	wait(`document.querySelector("#create-activity")?.getAttribute("action") === "/activities?q=ship" &&
-		document.querySelector('input[name=next]')?.value === "/activities?q=ship" &&
+	wait(`location.pathname + location.search === "/search?q=apple" &&
+		document.querySelector("#result-count")?.textContent === "1 result" &&
+		document.querySelector("#results")?.textContent.includes("Apple")`)
+	wait(`document.querySelector("#dependent-form")?.getAttribute("action") === "/search?q=apple" &&
+		document.querySelector('input[name=next]')?.value === "/search?q=apple" &&
 		document.querySelector('[data-dsx-navigation-sync="hide-without-query"]')?.hidden === false &&
-		document.querySelector('link[rel=canonical]')?.href === "http://127.0.0.1:8080/activities?q=ship"`)
+		document.querySelector('link[rel=canonical]')?.href === "http://127.0.0.1:8080/search?q=apple"`)
 
 	// Back/Forward reloads SSR instead of restoring a stale DOM snapshot.
 	run("history.back()")
-	wait(`location.pathname + location.search === "/activities" &&
-		document.querySelector("#activity-count")?.textContent === "6 activities" &&
+	wait(`location.pathname + location.search === "/search" &&
+		document.querySelector("#result-count")?.textContent === "2 results" &&
 		document.querySelector('[name=q]')?.value === ""`)
 	wait(`document.querySelector('[data-dsx-navigate]')?.dataset.dsxNavigateActive === "true"`)
 	run("history.forward()")
-	wait(`location.pathname + location.search === "/activities?q=ship" &&
-		document.querySelector("#activity-count")?.textContent === "1 activity"`)
+	wait(`location.pathname + location.search === "/search?q=apple" &&
+		document.querySelector("#result-count")?.textContent === "1 result"`)
 	wait(`document.querySelector('[data-dsx-navigate]')?.dataset.dsxNavigateActive === "true"`)
 
 	// A different-URL request cannot overwrite a more recent filter result.
 	run(`(() => {
 		const form = document.querySelector('[data-dsx-navigate]');
-		form.querySelector('[name=q]').value = 'toolchain';
+		form.querySelector('[name=q]').value = 'pear';
 		form.requestSubmit();
 	})()`)
 	select {
@@ -210,26 +223,26 @@ document.addEventListener("securitypolicyviolation", (e) =>
 	}
 	run(`(() => {
 		const form = document.querySelector('[data-dsx-navigate]');
-		form.querySelector('[name=q]').value = 'ship';
+		form.querySelector('[name=q]').value = 'apple';
 		form.requestSubmit();
 	})()`)
-	wait(`location.search === "?q=ship" &&
-		document.querySelector("#activity-results")?.textContent.includes("Ship the board")`)
+	wait(`location.search === "?q=apple" &&
+		document.querySelector("#results")?.textContent.includes("Apple")`)
 	close(release)
 	time.Sleep(150 * time.Millisecond)
 	var result string
 	if err := browser.evalInto(ctx, session, `JSON.stringify({
 		path: location.pathname + location.search,
-		count: document.querySelector("#activity-count")?.textContent,
-		results: document.querySelector("#activity-results")?.textContent,
+		count: document.querySelector("#result-count")?.textContent,
+		results: document.querySelector("#results")?.textContent,
 		csp: window.__navigationCSP || []
 	})`, &result); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(result, "\"path\":\"/activities?q=ship\"") ||
-		!strings.Contains(result, "\"count\":\"1 activity\"") ||
-		!strings.Contains(result, "Ship the board") ||
-		strings.Contains(result, "Pin the toolchain") ||
+	if !strings.Contains(result, "\"path\":\"/search?q=apple\"") ||
+		!strings.Contains(result, "\"count\":\"1 result\"") ||
+		!strings.Contains(result, "Apple") ||
+		strings.Contains(result, "Pear") ||
 		!strings.Contains(result, "\"csp\":[]") {
 		t.Fatalf("stale result, wrong URL or CSP violation: %s", result)
 	}
@@ -243,10 +256,10 @@ document.addEventListener("securitypolicyviolation", (e) =>
 	wait(`document.querySelector("[data-dsx-navigation-status]")?.textContent.includes("Could not update results")`)
 	var after string
 	if err := browser.evalInto(ctx, session, `location.pathname + location.search + "|" +
-		document.querySelector("#activity-results")?.textContent`, &after); err != nil {
+		document.querySelector("#results")?.textContent`, &after); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(after, "/activities?q=ship|") || !strings.Contains(after, "Ship the board") {
+	if !strings.HasPrefix(after, "/search?q=apple|") || !strings.Contains(after, "Apple") {
 		t.Fatal(fmt.Errorf("failed request changed committed state: %s", after))
 	}
 
@@ -278,10 +291,10 @@ document.addEventListener("securitypolicyviolation", (e) =>
 	}
 	var afterDrop string
 	if err := browser.evalInto(ctx, session, `location.pathname + location.search + "|" +
-		document.querySelector("#activity-results")?.textContent`, &afterDrop); err != nil {
+		document.querySelector("#results")?.textContent`, &afterDrop); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(afterDrop, "/activities?q=ship|") || !strings.Contains(afterDrop, "Ship the board") {
+	if !strings.HasPrefix(afterDrop, "/search?q=apple|") || !strings.Contains(afterDrop, "Apple") {
 		t.Fatalf("failed transport mutated the committed result: %s", afterDrop)
 	}
 
@@ -304,17 +317,17 @@ document.addEventListener("securitypolicyviolation", (e) =>
 		form.requestSubmit();
 	})()`)
 	checkRestored := fmt.Sprintf(`performance.timeOrigin !== %s &&
-		location.pathname + location.search === "/activities?q=ship" &&
-		document.querySelector("#activity-count")?.textContent === "1 activity" &&
-		document.querySelector("#activity-results")?.textContent.includes("Ship the board") &&
-		document.querySelector("#create-activity")?.getAttribute("action") === "/activities?q=ship" &&
+		location.pathname + location.search === "/search?q=apple" &&
+		document.querySelector("#result-count")?.textContent === "1 result" &&
+		document.querySelector("#results")?.textContent.includes("Apple") &&
+		document.querySelector("#dependent-form")?.getAttribute("action") === "/search?q=apple" &&
 		sessionStorage.getItem("dsxSawPartialPatch") === "yes"`, strconv.FormatFloat(beforeReload, 'g', -1, 64))
 	if err := browser.waitExpr(ctx, session, checkRestored); err != nil {
 		var state string
 		_ = browser.evalInto(ctx, session, `JSON.stringify({
 			href: location.href, start: performance.timeOrigin,
 			sawPatch: sessionStorage.getItem("dsxSawPartialPatch"),
-			results: document.querySelector("#activity-results")?.textContent,
+			results: document.querySelector("#results")?.textContent,
 			status: document.querySelector("[data-dsx-navigation-status]")?.textContent,
 			csp: window.__navigationCSP || []
 		})`, &state)
@@ -334,16 +347,16 @@ document.addEventListener("securitypolicyviolation", (e) =>
 		form.querySelector('[name=q]').value = 'partial-hold';
 		form.requestSubmit();
 	})()`)
-	wait(`document.querySelector("#activity-results")?.textContent.includes("DIRTY-FROM-ABORTED-GET")`)
+	wait(`document.querySelector("#results")?.textContent.includes("DIRTY-FROM-ABORTED-GET")`)
 	run(`(() => {
 		const form = document.querySelector('[data-dsx-navigate]');
 		form.querySelector('[name=q]').value = 'offline';
 		form.requestSubmit();
 	})()`)
 	wait(fmt.Sprintf(`performance.timeOrigin !== %s &&
-		location.pathname + location.search === "/activities?q=ship" &&
-		document.querySelector("#activity-results")?.textContent.includes("Ship the board") &&
-		document.querySelector("#activity-count")?.textContent === "1 activity"`, strconv.FormatFloat(beforeReload, 'g', -1, 64)))
+		location.pathname + location.search === "/search?q=apple" &&
+		document.querySelector("#results")?.textContent.includes("Apple") &&
+		document.querySelector("#result-count")?.textContent === "1 result"`, strconv.FormatFloat(beforeReload, 'g', -1, 64)))
 
 	// A named native submitter must still work while an enhanced request
 	// is active. The prior Datastar transport listener must be gone before
@@ -366,12 +379,57 @@ document.addEventListener("securitypolicyviolation", (e) =>
 		button.value = "yes";
 		button.setAttribute("formmethod", "get");
 		form.append(button);
-		form.querySelector('[name=q]').value = 'ship';
+		form.querySelector('[name=q]').value = 'apple';
 		form.requestSubmit(button);
 	})()`)
-	wait(`location.pathname === "/activities" &&
+	wait(`location.pathname === "/search" &&
 		new URL(location.href).searchParams.get("native") === "yes" &&
-		new URL(location.href).searchParams.get("q") === "ship" &&
-		document.querySelector("#activity-count")?.textContent === "1 activity" &&
+		new URL(location.href).searchParams.get("q") === "apple" &&
+		document.querySelector("#result-count")?.textContent === "1 result" &&
 		document.querySelector('[data-dsx-navigate]')?.dataset.dsxNavigateActive === "true"`)
+}
+
+// The fixture exercises the same full document and SSE protocol with two
+// static search results. The production mux only serves the starter page.
+func serveNavigationFixture(w http.ResponseWriter, r *http.Request) error {
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	path := "/search"
+	if query != "" {
+		path += "?" + url.Values{"q": {query}}.Encode()
+	}
+	names := make([]string, 0, 2)
+	for _, name := range []string{"Apple", "Pear"} {
+		if strings.Contains(strings.ToLower(name), query) {
+			names = append(names, name)
+		}
+	}
+	count := fmt.Sprintf("%d results", len(names))
+	if len(names) == 1 {
+		count = "1 result"
+	}
+	countHTML := fmt.Sprintf(`<p id="result-count">%s</p>`, count)
+	resultsHTML := fmt.Sprintf(`<div id="results">%s</div>`, strings.Join(names, ", "))
+	if datastar.IsRequest(r) {
+		return datastar.WriteSSE(w, r, []datastar.Element{
+			{ID: "result-count", Component: templ.Raw(countHTML)},
+			{ID: "results", Component: templ.Raw(resultsHTML)},
+		}, map[string]string{"navigationURL": path})
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	hidden := ""
+	if query == "" {
+		hidden = "hidden"
+	}
+	body := fmt.Sprintf(`
+		<form action="/search" method="get" data-dsx-navigate="navigationURL">
+			<input name="q" value="%s">
+			<button type="submit">Search</button>
+			<p data-dsx-navigation-status role="status"></p>
+		</form>
+		<form id="dependent-form" action="%s" data-dsx-navigation-sync="action">
+			<input type="hidden" name="next" value="%s" data-dsx-navigation-sync="value">
+		</form>
+		<a href="/search" data-dsx-navigation-sync="hide-without-query" %s>Clear</a>
+		%s%s`, templ.EscapeString(query), templ.EscapeString(path), templ.EscapeString(path), hidden, countHTML, resultsHTML)
+	return renderBrowserFixture(w, r, "navigate", body)
 }

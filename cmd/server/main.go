@@ -1,5 +1,3 @@
-//go:generate go tool templ generate
-
 package main
 
 import (

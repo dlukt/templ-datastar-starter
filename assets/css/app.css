@@ -1,5 +1,4 @@
-/* Served stylesheet. Semantic values live in tokens.css, which is the
-   byte-identical file shared with the HTMX starter. */
+/* Page defaults and token overrides for the bundled components. */
 
 html {
   background: var(--background);
@@ -12,117 +11,16 @@ body {
   line-height: 1.5;
 }
 
-.skip {
-  position: absolute;
-  left: 0.5rem;
-  top: 0.5rem;
-}
-
-.skip:not(:focus) {
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  height: 1px;
-  width: 1px;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-header, main {
+main {
   padding: 1rem;
 }
 
-button {
-  font: inherit;
-  color: var(--foreground);
-  background: var(--secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.25rem 0.6rem;
-}
-
-button[aria-pressed="true"] {
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
-
-button:disabled {
-  opacity: var(--disabled-opacity);
-}
-
-theme-sample {
-  display: inline-block;
-  color: var(--foreground);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.25rem 0.5rem;
-  box-shadow: var(--elevation-overlay);
-  transition: background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
-}
-
-nav a + a {
-  margin-left: 0.75rem;
-}
-
-fieldset {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  margin: 0 0 1rem;
-  padding: 0.75rem 1rem 1rem;
-}
-
-legend {
-  padding: 0 0.25rem;
-}
-
-label {
-  display: block;
-  margin-top: 0.75rem;
-}
-
-input, textarea, select {
-  font: inherit;
-  color: var(--foreground);
-  background: var(--background);
-  border: 1px solid var(--input);
-  border-radius: var(--radius);
-  padding: 0.35rem 0.5rem;
-  width: min(100%, 36rem);
-  box-sizing: border-box;
-}
-
-textarea {
-  min-height: 6rem;
-}
-
-article {
-  background: var(--card);
-  color: var(--card-foreground);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.75rem 1rem;
-  margin: 0.75rem 0;
-}
-
-.error {
-  color: var(--destructive);
-}
-
-.meta, #activity-count {
-  color: var(--muted-foreground);
-}
-
-.body {
-  white-space: pre-wrap;
-}
-
-/* Gallery overlays use the shared tokens. Durations come from tokens.css,
-   including the reduced-motion override. Do not hardcode a timing here. */
+/* Overlay motion follows the shared tokens, including reduced motion. */
 [data-slot="dialog-overlay"],
 [data-slot="dialog-content"],
 [data-slot="dropdown-menu-content"],
