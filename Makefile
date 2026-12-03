@@ -1,4 +1,4 @@
-.PHONY: dev dev-watch build test test-e2e generate fmt tidy css
+.PHONY: dev dev-watch build test test-e2e generate fmt tidy css component
 
 .DEFAULT_GOAL := test
 
@@ -39,3 +39,16 @@ test-e2e: build
 # https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.4/tailwindcss-linux-arm64
 css:
 	tailwindcss -i assets/css/tailwind.css -o assets/css/ui.css --minify
+
+# Install one or more local shadcn-templ components and refresh generated assets.
+component:
+ifeq ($(strip $(NAME)),)
+	@echo 'Usage: make component NAME="card table pagination"' >&2; exit 1
+else
+	@command -v tailwindcss >/dev/null 2>&1 || { echo 'Install the standalone Tailwind CSS v4.3.4 CLI first.' >&2; exit 1; }
+	go tool shadcn-templ add $(NAME)
+	$(MAKE) generate
+	$(MAKE) css
+	$(MAKE) tidy
+	$(MAKE) test
+endif

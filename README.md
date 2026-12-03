@@ -57,6 +57,31 @@ The base layout loads the local Datastar v1.0.4 core and the shadcn-templ behavi
 
 The semantic tokens in `assets/css/tokens.css` provide system light and dark themes and reduced-motion values. The Tailwind entry is `assets/css/tailwind.css`, and the compiled stylesheet is committed at `assets/css/ui.css`. Install the standalone Tailwind CSS v4.3.4 CLI as `tailwindcss` on your `PATH` to rebuild it with `make css` after changing utility classes. Use `go tool shadcn-templ` for component tooling. Node.js is unnecessary for the included build and runtime.
 
+## Add UI components
+
+Browse the [shadcn-templ component catalog](https://shadcn-templ.com/docs/components). With the standalone Tailwind CSS CLI installed as described above, run from the project root:
+
+```sh
+make component NAME=card
+make component NAME="input select table pagination"
+```
+
+The target uses the pinned shadcn-templ CLI, installs local component sources and their registry dependencies, regenerates templ output, rebuilds Tailwind CSS, reconciles Go dependencies, and runs tests. Existing component files are not silently overwritten. No Node.js or separate shadcn-templ installation is needed.
+
+For the individual steps:
+
+```sh
+go tool shadcn-templ add card
+make generate
+make css
+make tidy
+make test
+```
+
+Import the resulting packages from your project's module path under `components/`, and use them in your templ views. For application-specific components, create your own `.templ` sources under `components/` and run `make fmt`, `make css`, and `make test`.
+
+The CLI refreshes the component behavior bundle when adding components with JavaScript. After manually editing component scripts, run `go tool shadcn-templ bundle`. The base layout already renders `@components.Scripts()`. Review the changes, run `make test-e2e` for embedded asset or route changes, and use Chromium to verify interactive behavior. Commit the component sources, generated Go files, updated module files, and generated CSS and browser assets as applicable; the production binary embeds the committed assets.
+
 ## Development commands
 
 | Command | Purpose |
@@ -70,6 +95,7 @@ The semantic tokens in `assets/css/tokens.css` provide system light and dark the
 | `make fmt` | Format templ and Go sources and regenerate templ output |
 | `make tidy` | Reconcile Go module requirements |
 | `make css` | Rebuild committed Tailwind utilities |
+| `make component NAME="card table"` | Add shadcn-templ components, refresh generated assets and dependencies, and run tests |
 
 Browser regression tests run with `make test` when Chromium is available. Set `CHROME` to point to a compatible executable. The HTTP smoke test runs independently of Chromium.
 
