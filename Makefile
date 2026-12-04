@@ -1,6 +1,16 @@
-.PHONY: dev dev-watch build test test-e2e generate fmt tidy css component
+.PHONY: init dev dev-watch build test test-e2e generate fmt tidy css component
 
 .DEFAULT_GOAL := test
+
+# Initialize a fresh project; MODULE is optional for interactive use.
+init: export INIT_MODULE = $(MODULE)
+init:
+	@if [ -n "$$INIT_MODULE" ]; then ./init.sh "$$INIT_MODULE"; else ./init.sh; fi
+	$(MAKE) generate
+	$(MAKE) tidy
+	$(MAKE) test
+	$(MAKE) test-e2e
+	git --no-pager diff --stat
 
 generate:
 	go tool templ generate

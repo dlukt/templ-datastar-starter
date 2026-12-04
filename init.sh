@@ -29,7 +29,11 @@ fi
 [[ $new != "$old" ]] || fail 'The new module path must differ from the starter path.'
 [[ -f go.mod ]] || fail 'go.mod not found.'
 IFS= read -r module_line < go.mod
-[[ $module_line == "module $old" ]] || fail 'This script is for a fresh starter checkout; go.mod already has a different module path.'
+if [[ $module_line == "module $new" ]]; then
+    printf 'Module path already set to %s; continuing.\n' "$new"
+    exit 0
+fi
+[[ $module_line == "module $old" ]] || fail 'This project already has a different module path; use its current path to resume initialization.'
 [[ $(git rev-parse --show-prefix) == '' ]] || fail 'Run this script in the root of a Git checkout.'
 
 # Search tracked text files only; exclude this one-time initializer itself.
@@ -48,4 +52,4 @@ while IFS= read -r -d '' file; do
     printf 'Updated %s\n' "$file"
 done < "$tmp/files"
 
-printf '\nModule path set to %s.\nReview git diff, then run make generate, make tidy and make test.\n' "$new"
+printf '\nModule path set to %s.\n' "$new"

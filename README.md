@@ -6,10 +6,14 @@ A blank-slate Go starter with server-rendered templ views, locally served Datast
 
 Install Go 1.26 or newer and Make. With Go's default toolchain selection, Go fetches the Go 1.27.4 toolchain pinned in `go.mod` when needed. The templ and shadcn-templ CLIs are pinned Go tools.
 
+For a new project created from this template:
+
 ```sh
-make test
+make init
 make dev
 ```
+
+To try the starter without changing its module path, run `make test` and `make dev` instead.
 
 Open [the home page](http://127.0.0.1:8080/) or check `/healthz` for `ok`.
 
@@ -27,31 +31,26 @@ ADDR=:8080 BASE_URL=https://example.com ./bin/server
 
 ## Configure a new project
 
-Create a repository with GitHub’s **Use this template** button or clone this repository into a new project. From the root of a fresh Git checkout, run the one-time initializer (requires Bash, Git and standard shell utilities):
+Create a repository with GitHub’s **Use this template** button or clone this repository into a new project. From the root of a fresh Git checkout, initialize it with Make, Bash, Git and Go installed:
 
 ```sh
-./init.sh
+make init
+make dev
 ```
 
 Enter your new Go module path when prompted, or pass it directly:
 
 ```sh
-./init.sh your-org/your-project
+make init MODULE=your-org/your-project
 # or use a full module path, including a different Git host:
-./init.sh git.example.com/your-org/your-project
+make init MODULE=git.example.com/your-org/your-project
 ```
 
-The GitHub shorthand expands to `github.com/your-org/your-project`. The script replaces the original module path throughout tracked text files, including `go.mod`, Go and templ imports, generated Go files, and `components.json`. Binary and untracked files are ignored, as is the initializer itself. It does not change Git remotes, install dependencies, or commit anything. It refuses to run again after the module path has changed. You can remove `init.sh` from your new project once initialization is complete.
+The GitHub shorthand expands to `github.com/your-org/your-project`. The initializer replaces the original module path throughout tracked text files, including `go.mod`, Go and templ imports, generated Go files, and `components.json`. It ignores binary and untracked files and the initializer script itself.
 
-Set `homeTitle` in `internal/views/pages/home.templ` to your project name. Update the page content there and the document language in `internal/views/layouts/base.templ` as needed. Set `ADDR` and `BASE_URL` for your environment, then regenerate and verify the project:
+The Make target then regenerates templ output, reconciles Go dependencies, runs the Go tests and production HTTP smoke test, and prints a Git diff summary. No Git remotes are changed and nothing is committed. If a build or test fails after the module path has been replaced, fix the error and rerun `make init` with the same module path to resume. A different module path is rejected after initialization.
 
-```sh
-make generate
-make tidy
-make test
-make test-e2e
-git diff
-```
+Set `homeTitle` in `internal/views/pages/home.templ` to your project name. Update the page content there and the document language in `internal/views/layouts/base.templ` as needed. Set `ADDR` and `BASE_URL` for your environment. Review your changes with `git diff` before committing.
 
 ## Project layout
 
@@ -98,6 +97,7 @@ The CLI refreshes the component behavior bundle when adding components with Java
 
 | Command | Purpose |
 | --- | --- |
+| `make init [MODULE=your-org/your-project]` | Initialize the module path, regenerate, tidy, test, smoke-test, and summarize changes |
 | `make dev` | Generate templ and run the local server |
 | `make dev-watch` | Regenerate and restart with the optional Air watcher |
 | `make test` | Generate templ and run the Go tests |
