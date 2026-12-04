@@ -77,6 +77,14 @@ make component NAME=card
 make component NAME="input select table pagination"
 ```
 
+To install every available UI component at once:
+
+```sh
+make component NAME=--all
+```
+
+The `--all` flag uses the registry's current UI component index, including components not yet listed in the [LLM-friendly catalog](https://shadcn-templ.com/llms.txt). No hard-coded list needs to be maintained. For individual component names and usage examples, consult the full component catalog.
+
 The target uses the pinned shadcn-templ CLI, installs local component sources and their registry dependencies, regenerates templ output, rebuilds Tailwind CSS, reconciles Go dependencies, and runs tests. Existing component files are not silently overwritten. No Node.js or separate shadcn-templ installation is needed.
 
 For the individual steps:
@@ -108,6 +116,7 @@ The CLI refreshes the component behavior bundle when adding components with Java
 | `make tidy` | Reconcile Go module requirements |
 | `make css` | Rebuild committed Tailwind utilities |
 | `make component NAME="card table"` | Add shadcn-templ components, refresh generated assets and dependencies, and run tests |
+| `make component NAME=--all` | Install all UI components available in the registry and run the same refresh and test workflow |
 
 Browser regression tests run with `make test` when Chromium is available. Set `CHROME` to point to a compatible executable. The HTTP smoke test runs independently of Chromium.
 
