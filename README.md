@@ -4,7 +4,7 @@ A blank-slate Go starter with server-rendered templ views, locally served Datast
 
 ## Quick start
 
-Install Go 1.26 or newer and Make. With Go's default toolchain selection, Go fetches the Go 1.27.4 toolchain pinned in `go.mod` when needed. The templ and shadcn-templ CLIs are pinned Go tools.
+Install Go 1.26 or newer and Make. With Go's default toolchain selection, Go fetches the Go 1.27.4 toolchain pinned in `go.mod` when needed. The templ, shadcn-templ, and Air CLIs are pinned Go tools.
 
 For a new project created from this template:
 
