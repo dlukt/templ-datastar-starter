@@ -27,19 +27,31 @@ ADDR=:8080 BASE_URL=https://example.com ./bin/server
 
 ## Configure a new project
 
-Create a repository with GitHub’s **Use this template** button or clone this repository into a new project. From the project root:
+Create a repository with GitHub’s **Use this template** button or clone this repository into a new project. From the root of a fresh Git checkout, run the one-time initializer (requires Bash, Git and standard shell utilities):
 
-1. Set the Go module path to your repository path with `go mod edit -module github.com/your-org/your-project`.
-2. Replace `github.com/dlukt/templ-datastar-starter` with the new module path in Go and templ imports and the two aliases in `components.json`. To list the affected files, run:
+```sh
+./init.sh
+```
 
-   ```sh
-   git grep -lF 'github.com/dlukt/templ-datastar-starter' -- '*.go' '*.templ' components.json
-   ```
+Enter your new Go module path when prompted, or pass it directly:
 
-   Edit the source files and regenerate the checked-in `*_templ.go` files with `make generate`.
+```sh
+./init.sh your-org/your-project
+# or use a full module path, including a different Git host:
+./init.sh git.example.com/your-org/your-project
+```
 
-3. Set `homeTitle` in `internal/views/pages/home.templ` to your project name. Update the page content there and the document language in `internal/views/layouts/base.templ` as needed.
-4. Set `ADDR` and `BASE_URL` for your environment. Run `make tidy`, `make test`, and `make test-e2e`.
+The GitHub shorthand expands to `github.com/your-org/your-project`. The script replaces the original module path throughout tracked text files, including `go.mod`, Go and templ imports, generated Go files, and `components.json`. Binary and untracked files are ignored, as is the initializer itself. It does not change Git remotes, install dependencies, or commit anything. It refuses to run again after the module path has changed. You can remove `init.sh` from your new project once initialization is complete.
+
+Set `homeTitle` in `internal/views/pages/home.templ` to your project name. Update the page content there and the document language in `internal/views/layouts/base.templ` as needed. Set `ADDR` and `BASE_URL` for your environment, then regenerate and verify the project:
+
+```sh
+make generate
+make tidy
+make test
+make test-e2e
+git diff
+```
 
 ## Project layout
 
