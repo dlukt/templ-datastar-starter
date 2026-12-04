@@ -121,3 +121,7 @@ The CLI refreshes the component behavior bundle when adding components with Java
 Browser regression tests run with `make test` when Chromium is available. Set `CHROME` to point to a compatible executable. The HTTP smoke test runs independently of Chromium.
 
 For automatic server restart, run `make dev-watch`. Air is pinned as a module tool, so no separate install is needed. Air rebuilds embedded assets and restarts the server. Refresh the browser after the restart.
+
+## License
+
+Released under the [MIT License](LICENSE).
