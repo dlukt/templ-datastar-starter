@@ -1,5 +1,5 @@
 # Air is an optional local development watcher, not a production dependency.
-# Install pinned version: go install github.com/air-verse/air@v1.67.4
+# The pinned version comes from the module tool directives in go.mod.
 #
 # Go and templ: regenerate templ and rebuild on each watched source change.
 # Generated *_templ.go files are excluded from watching to avoid rebuild loops.

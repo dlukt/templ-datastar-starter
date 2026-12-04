@@ -27,10 +27,9 @@ dev: generate
 	go run ./cmd/server
 
 # Optional Air hot-restart workflow; plain `make dev` requires no extra tool.
-# Air is not a production dependency and the browser proxy stays off (nonce CSP).
+# Air is pinned as a module tool, and the browser proxy stays off (nonce CSP).
 dev-watch:
-	@command -v air >/dev/null 2>&1 || { echo 'Air is not installed. Run: go install github.com/air-verse/air@v1.67.4'; exit 1; }
-	air -c .air.toml
+	go tool air -c .air.toml
 
 build: generate
 	mkdir -p bin
